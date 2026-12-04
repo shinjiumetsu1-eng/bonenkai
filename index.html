@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>忘年会スコアボード</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap">
+</head>
+<body>
+<style>
+/* VOICE occasion: 会社の忘年会、プロジェクターで映す
+   IDEA テレビのクイズ番組の得点ボード。電飾の縁取りと金色の文字
+   PICTURE チームごとの得点バー。順位が変わると行が入れ替わる
+   COLOUR 深いワインレッドの舞台、金、白、チーム5色
+   TYPE Dela Gothic One + Zen Kaku Gothic New
+   LAYOUT 運営画面＝上に得点ボード、下に入力。発表画面＝画面いっぱいのボード */
+:root{color-scheme:dark;--bg:#22040d;--stage:#3a0816;--panel:#2e0712;--line:#6b2135;--ink:#fff7ec;--sub:#e6c9b8;--gold:#ffc93c;--gold2:#ff9f1c;--green:#38d39f;--bad:#ff6b7a}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{background:radial-gradient(120% 70% at 50% -10%,#6d0f28 0%,var(--bg) 60%) fixed,var(--bg);color:var(--ink);font:16px/1.6 "Zen Kaku Gothic New",sans-serif;overflow-x:clip;margin:0}
+button,input{font:inherit}
+.wrap{max-width:1180px;margin:0 auto;padding-block:20px 48px;padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+.top{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px}
+h1{font:400 clamp(30px,4.6vw,46px)/1.1 "Dela Gothic One",sans-serif;margin:0;letter-spacing:-.01em;color:var(--gold);text-shadow:0 2px 0 #7a3b00}
+.date{color:var(--sub);margin:4px 0 0}
+.btn{min-height:44px;padding:0 18px;border-radius:999px;border:2px solid var(--gold);background:transparent;color:var(--gold);font-weight:900;cursor:pointer}
+.btn:hover{background:rgba(255,201,60,.12)}
+.btn.main{background:linear-gradient(var(--gold),var(--gold2));color:#3a1200;border-color:transparent}
+.btn.warn{border-color:var(--bad);color:var(--bad)}
+.btn:focus-visible,.tbtn:focus-visible{outline:3px solid #fff;outline-offset:2px}
+/* 電飾の枠 */
+.marquee{position:relative;border-radius:22px;padding:22px;background:var(--stage);margin-top:18px;box-shadow:inset 0 0 0 3px #8a2a42}
+.marquee::before{content:"";position:absolute;inset:6px;border-radius:17px;pointer-events:none;border:5px dotted var(--gold);animation:blink 1.2s steps(1) infinite}
+@keyframes blink{50%{border-color:var(--gold2)}}
+.board{position:relative;transition:height .4s}
+.row{position:absolute;left:0;right:0;display:grid;grid-template-columns:auto minmax(6em,13em) minmax(0,1fr) auto;align-items:center;gap:12px;transition:top .8s cubic-bezier(.2,.8,.2,1)}
+.rk{width:2.2em;height:2.2em;border-radius:50%;display:grid;place-items:center;font-family:"Dela Gothic One";background:#ffffff1a;color:var(--ink)}
+.rk.r1{background:var(--gold);color:#3a1200}
+.nm{font-weight:900;font-size:1.15em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar{height:62%;border-radius:8px;background:#ffffff12;position:relative;overflow:hidden}
+.bar i{position:absolute;inset:0 auto 0 0;border-radius:8px;transition:width .9s cubic-bezier(.2,.8,.2,1);background:linear-gradient(90deg,color-mix(in srgb,var(--c) 70%,#000),var(--c))}
+.sc{font-family:"Dela Gothic One";font-size:1.7em;min-width:3.2em;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tag{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-family:"Dela Gothic One";font-size:.9em;padding:0 10px;border-radius:999px;background:#000a;color:var(--gold);white-space:nowrap}
+.tag.x0{color:var(--bad)}
+.pop{animation:pop .5s}
+@keyframes pop{0%{transform:translateY(-50%) scale(.3)}70%{transform:translateY(-50%) scale(1.25)}}
+.legend{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:14px;color:var(--sub)}
+.legend b{color:var(--gold);font-family:"Dela Gothic One";font-weight:400;font-size:1.3em}
+/* 入力欄 */
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px;margin-top:20px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+.card h2{font:400 22px/1.3 "Dela Gothic One",sans-serif;margin:0 0 4px;color:var(--gold)}
+.card p{margin:0 0 10px;color:var(--sub);font-size:14px}
+.tbtns{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.tbtn{min-height:56px;border-radius:12px;border:2px solid var(--c);background:color-mix(in srgb,var(--c) 18%,transparent);color:var(--ink);font-weight:900;cursor:pointer;padding:4px;line-height:1.25;overflow-wrap:anywhere;font-size:14px}
+.tbtn[disabled]{opacity:.35;cursor:default}
+.tbtn small{display:block;color:var(--gold);font-size:13px}
+.order{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;min-height:32px}
+.chip{border-radius:999px;padding:2px 12px;font-weight:700;font-size:14px;background:color-mix(in srgb,var(--c) 35%,transparent);border:1px solid var(--c)}
+.chip b{color:var(--gold);margin-right:4px}
+.rowline{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px}
+.done{color:var(--green);font-weight:700;font-size:14px}
+.names{display:grid;gap:8px}
+.names label{display:grid;grid-template-columns:18px minmax(0,1fr);align-items:center;gap:8px}
+.dot{width:18px;height:18px;border-radius:50%;background:var(--c)}
+input[type=text],input[type=number]{width:100%;min-height:44px;font-size:16px;border-radius:10px;border:1px solid #9b4a5e;background:#1a0309;color:var(--ink);padding:0 12px}
+.bets{display:grid;gap:8px}
+.bets label{display:grid;grid-template-columns:18px minmax(0,1fr) 7em;align-items:center;gap:8px;font-weight:700}
+.bets small{color:var(--sub);font-weight:500}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:6px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;white-space:normal}
+th{color:var(--sub);font-weight:500}
+.scroll{overflow-x:auto}
+.opts{display:grid;gap:8px}
+.opt{display:flex;gap:10px;align-items:flex-start;padding:10px;border-radius:12px;border:1px solid var(--line);cursor:pointer}
+.opt:has(input:checked){border-color:var(--gold);background:#ffc93c14}
+.opt input{margin-top:5px;accent-color:var(--gold)}
+.opt span{font-size:14px;color:var(--sub)}
+.opt b{color:var(--ink);font-size:16px}
+.err{color:var(--bad);font-size:14px;font-weight:700}
+.sample{margin:10px 0 0;font-size:14px;color:var(--sub)}
+/* 発表画面 */
+#stage{position:fixed;inset:0;z-index:10;background:radial-gradient(100% 80% at 50% 0%,#7a1230,var(--bg) 70%);display:flex;flex-direction:column;padding:max(2.5vh,env(safe-area-inset-top,0px)) max(4vw,16px,env(safe-area-inset-right,0px)) max(2.5vh,env(safe-area-inset-bottom,0px)) max(4vw,16px,env(safe-area-inset-left,0px));font-size:clamp(15px,2.1vw,30px)}
+#stage .sh{display:flex;justify-content:space-between;align-items:center;gap:12px}
+#stage h2{font:400 clamp(28px,4.6vw,72px)/1.1 "Dela Gothic One",sans-serif;margin:0;color:var(--gold);text-shadow:0 3px 0 #7a3b00}
+#stage .lead{color:var(--sub);margin:.3em 0 0;font-size:.8em}
+#stage .marquee{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;justify-content:center;margin-top:2vh}
+#stage .ctl{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;font-size:16px}
+#stage .ctl .btn{min-height:40px}
+#stage .foot{display:flex;justify-content:space-between;align-items:center;margin-top:1.5vh;font-size:15px;color:var(--sub);gap:10px}
+.title-scr{text-align:center;display:grid;gap:3vh;place-items:center}
+.title-scr .big{font:400 clamp(40px,8vw,130px)/1.05 "Dela Gothic One",sans-serif;color:var(--gold);text-shadow:0 5px 0 #7a3b00,0 0 40px #ff9f1c66}
+.plates{display:flex;flex-wrap:wrap;justify-content:center;gap:1.2vw}
+.plate{padding:.3em 1em;border-radius:12px;border:3px solid var(--c);background:color-mix(in srgb,var(--c) 25%,transparent);font-weight:900}
+.podium{display:grid;gap:1.2vh;font-size:min(1em,4.2vh)}
+.pl{display:grid;grid-template-columns:4.2em minmax(0,1fr) auto;align-items:center;gap:1em;padding:.3em 1em;line-height:1.3;border-radius:16px;background:#ffffff0d;border:2px solid transparent;transition:opacity .5s,transform .5s}
+.pl.hide{opacity:0;transform:translateY(20px)}
+.pl .pos{font-family:"Dela Gothic One";font-size:1.4em;color:var(--sub)}
+.pl.p1{background:linear-gradient(90deg,#ffc93c33,#ffc93c0d);border-color:var(--gold);font-size:1.3em}
+.pl.p1 .pos{color:var(--gold)}
+.pl .nm{font-size:1.3em}
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:11}
+@media(max-width:600px){.row{grid-template-columns:auto minmax(4.5em,7em) minmax(0,1fr) auto;gap:8px}.sc{font-size:1.3em;min-width:2.6em}.tbtn{font-size:13px}.marquee{padding:16px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+
+<div class="wrap" id="admin">
+  <div class="top">
+    <div><h1>忘年会スコアボード</h1><p class="date">12月23日 ミニゲーム対抗戦　運営用の画面</p></div>
+    <button class="btn main" id="openStage">発表画面を開く</button>
+  </div>
+  <div class="marquee">
+    <div class="legend"><span id="boardTitle"></span><span id="boardNote"></span></div>
+    <div class="board" id="miniBoard"></div>
+  </div>
+  <p class="sample" id="sampleNote" hidden>いまは操作見本のサンプルデータが入っています。本番前に下の「すべて消して最初から」を押してください。</p>
+  <div class="grid" id="cards"></div>
+</div>
+
+<div id="stage" hidden>
+  <div class="sh"><div><h2 id="stTitle"></h2><p class="lead" id="stLead"></p></div>
+    <div class="ctl"><button class="btn" id="fsBtn">全画面</button><button class="btn" id="sndBtn"></button><button class="btn" id="closeStage">運営画面へ</button></div></div>
+  <div class="marquee" id="stBody"></div>
+  <div class="foot"><span id="stStep"></span>
+    <span><button class="btn" id="prevBtn">← 戻る</button> <button class="btn main" id="nextBtn">次へ →</button></span></div>
+</div>
+<canvas id="confetti" hidden></canvas>
+
+<script>
+{
+const COLORS=['#ff4d6d','#38d39f','#4ea8ff','#ffb703','#b388ff'];
+const PTS=[5,4,3,2,1];
+const MULTS={b:[4,3,2,1,0],a:[5,4,3,2,1]};
+const KEY='bonenkai-score-v1';
+const blank=()=>({names:['Aチーム','Bチーム','Cチーム','Dチーム','Eチーム'],rounds:[[],[],[],[]],bets:['','','','',''],final:[],mult:'b',sound:true,sample:false,step:0,sub:0});
+const sample=()=>({...blank(),names:['営業部','開発部','総務部','企画部','経理部'],rounds:[[1,0,3,2,4],[2,1,0,4,3],[0,3,1,2,4],[]],sample:true});
+let S;
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S&&window.claude?.hot?.data?.names)S=window.claude.hot.data;
+if(!S)S=sample();
+window.claude?.hot?.snapshot?.(()=>S);
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+const T=[0,1,2,3,4];
+
+// ---- 計算 ----
+const doneRounds=()=>{let n=0;while(n<4&&S.rounds[n].length===5)n++;return n};
+function after(n){const p=[0,0,0,0,0];for(let r=0;r<n;r++)S.rounds[r].forEach((t,i)=>p[t]+=PTS[i]);return p}
+const P4=()=>after(4);
+const betOf=i=>{const v=parseInt(S.bets[i],10);return Number.isFinite(v)?v:null};
+function betErrors(){const p=P4();return T.map(i=>{const b=betOf(i);if(b===null)return '未入力';if(b<0)return '0以上';if(b>p[i])return `持ち点(${p[i]})まで`;return ''})}
+const betsOk=()=>doneRounds()===4&&betErrors().every(e=>!e);
+const multOf=i=>MULTS[S.mult][S.final.indexOf(i)];
+function finals(){const p=P4();return T.map(i=>p[i]-betOf(i)+betOf(i)*multOf(i))}
+// 同点は最終戦の順位が上のチームを上にする
+function ranking(sc,tie){return T.slice().sort((a,b)=>sc[b]-sc[a]||(tie?tie.indexOf(a)-tie.indexOf(b):a-b))}
+function places(sc,order){const pl=[];order.forEach((t,k)=>{pl[t]=k>0&&sc[t]===sc[order[k-1]]?pl[order[k-1]]:k+1});return pl}
+
+// ---- 得点ボード（運営・発表で共通） ----
+const shown={};
+function board(el,sc,tags,key,rowH,tie){
+  const order=ranking(sc,tie),pl=places(sc,order),max=Math.max(1,...sc);
+  if(el.children.length!==5)el.innerHTML=T.map(t=>`<div class="row" data-t="${t}" style="--c:${COLORS[t]}"><div class="rk"></div><div class="nm"></div><div class="bar"><i></i><span class="tag" hidden></span></div><div class="sc">0</div></div>`).join('');
+  el.style.height=rowH*5+'px';
+  [...el.children].forEach(row=>{
+    const t=+row.dataset.t,k=order.indexOf(t);
+    row.style.top=k*rowH+'px';row.style.height=rowH+'px';
+    const rk=row.querySelector('.rk');rk.textContent=pl[t];rk.className='rk'+(pl[t]===1?' r1':'');
+    row.querySelector('.nm').textContent=S.names[t];
+    row.querySelector('i').style.width=Math.max(0,sc[t])/max*100+'%';
+    const tag=row.querySelector('.tag'),tx=tags?tags[t]:'';
+    if(tag.textContent!==tx){tag.textContent=tx;tag.hidden=!tx;tag.className='tag pop'+(tx==='×0'?' x0':'')}
+    countTo(row.querySelector('.sc'),key+t,sc[t]);
+  });
+}
+function countTo(el,id,to){
+  const from=shown[id]??0;shown[id]=to;
+  if(from===to||matchMedia('(prefers-reduced-motion: reduce)').matches){el.textContent=to;return}
+  const t0=performance.now(),d=900;
+  const f=now=>{const k=Math.min(1,(now-t0)/d),e=1-(1-k)**3;el.textContent=Math.round(from+(to-from)*e);if(k<1)requestAnimationFrame(f)};
+  requestAnimationFrame(f);
+}
+
+// ---- 運営画面 ----
+function renderAdmin(){
+  const n=doneRounds(),fin=betsOk()&&S.final.length===5;
+  let sc,tags=null,title,note='';
+  if(fin){sc=finals();tags=T.map(i=>'×'+multOf(i));title='最終結果';note='持ち点 − 賭け ＋ 賭け×倍率'}
+  else{sc=after(n);title=n?`第${n}回戦 終了時点`:'スタート前';const last=S.rounds[n-1];if(last)tags=T.map(i=>'+'+PTS[last.indexOf(i)]);note='1位5点・2位4点・3位3点・4位2点・5位1点'}
+  $('boardTitle').innerHTML=`<b>${title}</b>`;$('boardNote').textContent=note;
+  board($('miniBoard'),sc,tags,'m',innerWidth<600?44:52,fin?S.final:null);
+  $('sampleNote').hidden=!S.sample;
+  const ae=document.activeElement?.id;
+  $('cards').innerHTML=[0,1,2,3].map(roundCard).join('')+finalCard()+teamCard()+ruleCard();
+  if(ae&&$(ae)){$(ae).focus();const v=$(ae).value;if(v!==undefined&&$(ae).setSelectionRange)try{$(ae).setSelectionRange(v.length,v.length)}catch(e){}}
+}
+function picker(list,id,locked){
+  return `<div class="tbtns">${T.map(t=>{const k=list.indexOf(t);return `<button class="tbtn" style="--c:${COLORS[t]}" data-pick="${id}" data-t="${t}" ${k>=0||locked?'disabled':''}>${esc(S.names[t])}${k>=0?`<small>${k+1}位</small>`:''}</button>`}).join('')}</div>
+  <div class="order">${list.map((t,k)=>`<span class="chip" style="--c:${COLORS[t]}"><b>${k+1}位</b>${esc(S.names[t])}</span>`).join('')}</div>`;
+}
+function roundCard(r){
+  const list=S.rounds[r],locked=r>doneRounds();
+  return `<section class="card"><h2>第${r+1}回戦</h2><p>${locked?'前の回戦を先に入力してください':'1位のチームから順番に押してください'}</p>
+  ${picker(list,r,locked)}<div class="rowline">${list.length===5?'<span class="done">入力完了</span>':'<span></span>'}${list.length?`<button class="btn" data-undo="${r}">1つ戻す</button>`:''}</div></section>`;
+}
+function finalCard(){
+  const ready=doneRounds()===4,p=P4(),errs=betErrors(),m=MULTS[S.mult];
+  let h=`<section class="card"><h2>最終戦（第5回戦）</h2><p>持ち点の中から賭けるコインを決め、順位に応じて${m.join('・')}倍で戻ります</p>`;
+  if(!ready)return h+'<p>第4回戦までの入力が終わると入力できます。</p></section>';
+  h+=`<div class="bets">${T.map(i=>`<label><span class="dot" style="--c:${COLORS[i]}"></span><span>${esc(S.names[i])} <small>持ち点 ${p[i]}</small>${errs[i]&&S.bets[i]!==''?`<br><span class="err">${errs[i]}</span>`:''}</span><input type="number" inputmode="numeric" min="0" max="${p[i]}" id="bet${i}" value="${esc(S.bets[i])}" placeholder="賭け"></label>`).join('')}</div>
+  <div class="rowline"><button class="btn" data-allin>全チーム全額にする</button></div>`;
+  if(!betsOk())return h+'<p style="margin-top:10px">5チームの賭けを入れると、順位を入力できます。</p></section>';
+  h+=`<p style="margin-top:14px">最終戦の順位（1位から順に）</p>${picker(S.final,'f',false)}<div class="rowline">${S.final.length===5?'<span class="done">入力完了</span>':'<span></span>'}${S.final.length?'<button class="btn" data-undo="f">1つ戻す</button>':''}</div>`;
+  if(S.final.length===5){const f=finals(),o=ranking(f,S.final),pl=places(f,o);
+    h+=`<div class="scroll"><table><tr><th>チーム</th><th>持ち点</th><th>賭け</th><th>倍率</th><th>最終</th><th>順位</th></tr>${o.map(i=>`<tr><td>${esc(S.names[i])}</td><td>${p[i]}</td><td>${betOf(i)}</td><td>×${multOf(i)}</td><td><b>${f[i]}</b></td><td>${pl[i]}位</td></tr>`).join('')}</table></div>`}
+  return h+'</section>';
+}
+function teamCard(){
+  return `<section class="card"><h2>チーム名</h2><p>発表画面にもこの名前で出ます</p><div class="names">${T.map(i=>`<label><span class="dot" style="--c:${COLORS[i]}"></span><input type="text" id="name${i}" value="${esc(S.names[i])}" maxlength="14"></label>`).join('')}</div></section>`;
+}
+function ruleCard(){
+  return `<section class="card"><h2>最終戦の倍率</h2><p>20万回のシミュレーション結果つき（各回戦の順位は運で決まり、全チームが全額賭けた場合）</p>
+  <div class="opts">
+  <label class="opt"><input type="radio" name="mult" value="b" ${S.mult==='b'?'checked':''}><div><b>4・3・2・1・0倍（おすすめ）</b><br><span>5位は賭けたコインを失う。4回目時点の最下位が優勝する確率 6.2%、首位が逃げ切る確率 32%</span></div></label>
+  <label class="opt"><input type="radio" name="mult" value="a" ${S.mult==='a'?'checked':''}><div><b>5・4・3・2・1倍</b><br><span>どの順位でも損をしないため、全員が全額賭けるのが正解になる。最下位の優勝 4.0%、首位の逃げ切り 36%</span></div></label>
+  </div>
+  <div class="rowline"><button class="btn" id="sampleBtn">サンプルを入れる</button><button class="btn warn" id="resetBtn">すべて消して最初から</button></div></section>`;
+}
+let resetArm=0;
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.pick!==undefined){const id=b.dataset.pick,list=id==='f'?S.final:S.rounds[id];if(list.length<5){list.push(+b.dataset.t);ding(list.length===5?2:1)}S.sample=false;commit();return}
+  if(b.dataset.undo!==undefined){const id=b.dataset.undo;(id==='f'?S.final:S.rounds[id]).pop();if(id!=='f'){for(let r=+id+1;r<4;r++)S.rounds[r]=[];S.final=[]}commit();return}
+  if(b.dataset.allin!==undefined){const p=P4();S.bets=T.map(i=>String(p[i]));commit();return}
+  if(b.id==='resetBtn'){if(Date.now()-resetArm<4000){S={...blank(),names:S.names,mult:S.mult,sound:S.sound};commit()}else{resetArm=Date.now();b.textContent='もう一度押すと消えます';setTimeout(()=>{if(b.isConnected)b.textContent='すべて消して最初から'},4000)}return}
+  if(b.id==='sampleBtn'){S=sample();commit();return}
+});
+document.addEventListener('input',e=>{
+  const t=e.target;
+  if(t.id?.startsWith('name')){S.names[+t.id.slice(4)]=t.value||'チーム';commit();return}
+  if(t.id?.startsWith('bet')){S.bets[+t.id.slice(3)]=t.value;if(!betsOk())S.final=[];commit();return}
+  if(t.name==='mult'){S.mult=t.value;commit()}
+});
+function commit(){save();renderAdmin();if(!$('stage').hidden)renderStage()}
+
+// ---- 発表画面 ----
+function steps(){
+  const s=[{k:'title'}],n=doneRounds();
+  for(let r=0;r<n;r++)s.push({k:'round',r});
+  if(betsOk())s.push({k:'bet'});
+  if(betsOk()&&S.final.length===5){s.push({k:'final'});s.push({k:'award'})}
+  return s;
+}
+function renderStage(){
+  const st=steps();S.step=Math.min(S.step,st.length-1);const cur=st[S.step],body=$('stBody');
+  $('stStep').textContent=`${S.step+1} / ${st.length}　（← → キーでも進めます）`;
+  $('sndBtn').textContent=S.sound?'効果音 オン':'効果音 オフ';
+  if(cur.k==='title'){
+    $('stTitle').textContent='';$('stLead').textContent='';
+    body.innerHTML=`<div class="title-scr"><div class="date" style="font-size:.9em">2026.12.23 忘年会</div><div class="big">ミニゲーム<br>対抗戦</div><div class="plates">${T.map(t=>`<span class="plate" style="--c:${COLORS[t]}">${esc(S.names[t])}</span>`).join('')}</div><div class="date" style="font-size:.75em">1〜4回戦で得点を稼ぎ、最終戦は得点を賭けて倍率勝負</div></div>`;return;
+  }
+  if(cur.k==='award'){awardView(body);return}
+  if(!body.querySelector('.board'))body.innerHTML='<div class="board"></div>';
+  const el=body.querySelector('.board'),rowH=Math.max(40,Math.min(110,(body.clientHeight-48)/5));
+  if(cur.k==='round'){const r=cur.r,list=S.rounds[r];
+    $('stTitle').textContent=`第${r+1}回戦 結果`;$('stLead').textContent=`勝ったのは ${S.names[list[0]]}！　1位5点・2位4点・3位3点・4位2点・5位1点`;
+    board(el,after(r+1),T.map(i=>'+'+PTS[list.indexOf(i)]),'s',rowH);
+  }else if(cur.k==='bet'){
+    $('stTitle').textContent='最終戦 賭けコイン発表';$('stLead').textContent=`順位に応じて ${MULTS[S.mult].join('・')} 倍で戻ってきます`;
+    board(el,P4(),T.map(i=>'BET '+betOf(i)),'s',rowH);
+  }else{
+    $('stTitle').textContent='最終戦 結果';$('stLead').textContent='持ち点 − 賭け ＋ 賭け × 倍率';
+    board(el,finals(),T.map(i=>'×'+multOf(i)),'s',rowH,S.final);
+  }
+}
+function awardView(body){
+  const f=finals(),o=ranking(f,S.final),pl=places(f,o);
+  $('stTitle').textContent='表彰';$('stLead').textContent=S.sub>=5?'おめでとうございます！':'5位から順に発表します';
+  // 下位から1つずつ表示する（S.sub = 表示済みの数）
+  body.innerHTML=`<div class="podium">${o.map((t,k)=>`<div class="pl ${pl[t]===1?'p1':''} ${4-k<S.sub?'':'hide'}" style="--c:${COLORS[t]}"><span class="pos">${pl[t]}位</span><span class="nm" style="color:${COLORS[t]}">${esc(S.names[t])}</span><span class="sc">${f[t]}点</span></div>`).join('')}</div>`;
+  if(S.sub>=5)confetti();
+}
+function go(d){
+  const st=steps(),cur=st[S.step];
+  if(cur?.k==='award'&&(d>0?S.sub<5:S.sub>0)){S.sub+=d;save();ding(S.sub===5?3:1);renderStage();return}
+  const nx=Math.max(0,Math.min(st.length-1,S.step+d));if(nx===S.step)return;
+  S.step=nx;S.sub=0;save();ding(1);renderStage();
+}
+$('openStage').onclick=()=>{$('admin').hidden=true;$('stage').hidden=false;$('stBody').innerHTML='';for(const k in shown)if(k[0]==='s')delete shown[k];renderStage();$('nextBtn').focus()};
+$('closeStage').onclick=()=>{$('stage').hidden=true;$('admin').hidden=false;$('confetti').hidden=true;try{document.fullscreenElement&&document.exitFullscreen()}catch(e){}renderAdmin()};
+$('nextBtn').onclick=()=>go(1);$('prevBtn').onclick=()=>go(-1);
+$('fsBtn').onclick=()=>{try{document.documentElement.requestFullscreen?.().catch(()=>{})}catch(e){}};
+$('sndBtn').onclick=()=>{S.sound=!S.sound;save();renderStage()};
+addEventListener('keydown',e=>{if($('stage').hidden||e.target.tagName==='INPUT')return;if(['ArrowRight',' ','Enter','PageDown'].includes(e.key)){e.preventDefault();go(1)}if(['ArrowLeft','PageUp'].includes(e.key)){e.preventDefault();go(-1)}if(e.key==='Escape')$('closeStage').click()});
+addEventListener('resize',()=>{$('stage').hidden?renderAdmin():renderStage()});
+
+// ---- 効果音（WebAudio） ----
+let ac=null;
+function ding(kind){
+  if(!S.sound)return;
+  try{ac=ac||new AudioContext();const t=ac.currentTime;
+    const notes=kind===3?[523,659,784,1047,784,1047]:kind===2?[659,988]:[880];
+    notes.forEach((f,k)=>{const o=ac.createOscillator(),g=ac.createGain();o.type=kind===3?'triangle':'sine';o.frequency.value=f;
+      const s=t+k*(kind===3?.14:.09);g.gain.setValueAtTime(.0001,s);g.gain.exponentialRampToValueAtTime(.25,s+.02);g.gain.exponentialRampToValueAtTime(.0001,s+(kind===3&&k===notes.length-1?.9:.25));
+      o.connect(g).connect(ac.destination);o.start(s);o.stop(s+1)});
+  }catch(e){}
+}
+
+// ---- 紙吹雪 ----
+let confettiRun=0;
+function confetti(){
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const c=$('confetti'),x=c.getContext('2d');c.hidden=false;c.width=innerWidth;c.height=innerHeight;
+  const id=++confettiRun,cols=['#ffc93c','#ff4d6d','#38d39f','#4ea8ff','#b388ff','#ffffff'];
+  let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+  const ps=Array.from({length:180},()=>({x:rnd()*c.width,y:-rnd()*c.height,vy:2+rnd()*3,vx:-1+rnd()*2,r:rnd()*6.28,vr:-.1+rnd()*.2,w:6+rnd()*8,c:cols[Math.floor(rnd()*6)]}));
+  const t0=performance.now();
+  const f=now=>{if(id!==confettiRun||$('stage').hidden)return;x.clearRect(0,0,c.width,c.height);
+    ps.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.r+=p.vr;if(p.y>c.height&&now-t0<6000){p.y=-10;p.x=rnd()*c.width}
+      x.save();x.translate(p.x,p.y);x.rotate(p.r);x.fillStyle=p.c;x.fillRect(-p.w/2,-p.w/4,p.w,p.w/2);x.restore()});
+    if(now-t0<9000)requestAnimationFrame(f);else c.hidden=true};
+  requestAnimationFrame(f);
+}
+
+renderAdmin();
+}
+</script>
+</body>
+</html>
