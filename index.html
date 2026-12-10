@@ -87,9 +87,23 @@ th{color:var(--sub);font-weight:500}
 #stage h2{font:400 clamp(28px,4.6vw,72px)/1.1 "Dela Gothic One",sans-serif;margin:0;color:var(--gold);text-shadow:0 3px 0 #7a3b00}
 #stage .lead{color:var(--sub);margin:.3em 0 0;font-size:.8em}
 #stage .marquee{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;justify-content:center;margin-top:2vh}
-#stage .ctl{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;font-size:16px}
-#stage .ctl .btn{min-height:40px}
-#stage .foot{display:flex;justify-content:space-between;align-items:center;margin-top:1.5vh;font-size:15px;color:var(--sub);gap:10px}
+#hint{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:12;background:#000c;color:var(--ink);font-size:15px;padding:8px 16px;border-radius:999px;white-space:nowrap;transition:opacity .4s;pointer-events:none}
+#hint.off{opacity:0}
+#stage.nocursor{cursor:none}
+/* 発表の操作パネル（運営画面） */
+.ctlpanel{margin-top:16px;background:var(--panel);border:2px solid var(--gold);border-radius:16px;padding:14px 16px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 16px;align-items:center}
+.cp-k{display:inline-block;background:var(--bad);color:#fff;font-weight:900;font-size:13px;border-radius:6px;padding:0 8px;margin-right:8px;vertical-align:3px}
+.cp-now b{font:400 24px/1.3 "Dela Gothic One",sans-serif;color:var(--gold)}
+.cp-next{display:block;color:var(--sub);font-size:14px}
+.cp-btns{display:flex;gap:8px}
+.cp-btns .btn{min-height:52px;font-size:17px}
+.cp-steps{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}
+.cp-steps button{min-height:36px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--sub);font-size:14px;font-weight:700;padding:0 12px;cursor:pointer}
+.cp-steps button[aria-current=step]{background:var(--gold);color:#3a1200;border-color:var(--gold)}
+.cp-foot{grid-column:1/-1;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;font-size:14px;color:var(--sub)}
+.cp-foot .on{color:var(--green);font-weight:700}
+.top-btns{display:flex;flex-wrap:wrap;gap:8px}
+@media(max-width:600px){.ctlpanel{grid-template-columns:minmax(0,1fr)}.cp-btns .btn{flex:1}}
 .title-scr{text-align:center;display:grid;gap:3vh;place-items:center}
 .title-scr .big{font:400 clamp(40px,8vw,130px)/1.05 "Dela Gothic One",sans-serif;color:var(--gold);text-shadow:0 5px 0 #7a3b00,0 0 40px #ff9f1c66}
 .plates{display:flex;flex-wrap:wrap;justify-content:center;gap:1.2vw}
@@ -109,8 +123,14 @@ th{color:var(--sub);font-weight:500}
 <div class="wrap" id="admin">
   <div class="top">
     <div><h1>忘年会スコアボード</h1><p class="date">12月23日 ミニゲーム対抗戦　運営用の画面</p></div>
-    <button class="btn main" id="openStage">発表画面を開く</button>
+    <div class="top-btns"><button class="btn main" id="openWin">投影用ウィンドウを開く</button><button class="btn" id="openStage">この画面で投影</button></div>
   </div>
+  <section class="ctlpanel" aria-label="発表の操作">
+    <div class="cp-now"><span class="cp-k">投影中</span><b id="cpNow"></b><span class="cp-next" id="cpNext"></span></div>
+    <div class="cp-btns"><button class="btn" id="cpPrev">← 戻る</button><button class="btn main" id="cpGo">次へ →</button></div>
+    <div class="cp-steps" id="cpSteps"></div>
+    <div class="cp-foot"><span id="cpConn"></span><button class="btn" id="sndBtn"></button></div>
+  </section>
   <div class="marquee">
     <div class="legend"><span id="boardTitle"></span><span id="boardNote"></span></div>
     <div class="board" id="miniBoard"></div>
@@ -120,12 +140,10 @@ th{color:var(--sub);font-weight:500}
 </div>
 
 <div id="stage" hidden>
-  <div class="sh"><div><h2 id="stTitle"></h2><p class="lead" id="stLead"></p></div>
-    <div class="ctl"><button class="btn" id="fsBtn">全画面</button><button class="btn" id="sndBtn"></button><button class="btn" id="closeStage">運営画面へ</button></div></div>
+  <div class="sh"><div><h2 id="stTitle"></h2><p class="lead" id="stLead"></p></div></div>
   <div class="marquee" id="stBody"></div>
-  <div class="foot"><span id="stStep"></span>
-    <span><button class="btn" id="prevBtn">← 戻る</button> <button class="btn main" id="nextBtn">次へ →</button></span></div>
 </div>
+<div id="hint" class="off"></div>
 <canvas id="confetti" hidden></canvas>
 
 <script>
@@ -141,7 +159,18 @@ try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S&&window.claude?.hot?.data?.names)S=window.claude.hot.data;
 if(!S)S=sample();
 window.claude?.hot?.snapshot?.(()=>S);
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+// 運営ウィンドウと投影ウィンドウの間で、同じデータを共有する
+const IS_WIN=location.hash==='#stage';
+let bc=null;try{bc=new BroadcastChannel(KEY)}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}try{bc?.postMessage({type:'state',S})}catch(e){}};
+let winOpen=false,stageWin=null;
+function receive(next){S=next;if(!$('stage').hidden)renderStage();if(!$('admin').hidden)renderAdmin()}
+if(bc)bc.onmessage=e=>{const m=e.data;
+  if(m?.type==='state')receive(m.S);
+  if(m?.type==='hello'){winOpen=true;if(!IS_WIN){try{bc.postMessage({type:'state',S})}catch(e){}renderCtl()}}
+  if(m?.type==='ping'&&IS_WIN){try{bc.postMessage({type:'hello'})}catch(e){}}
+  if(m?.type==='bye'){winOpen=false;renderCtl()}};
+addEventListener('storage',e=>{if(e.key===KEY&&e.newValue&&!bc)try{receive(JSON.parse(e.newValue))}catch(err){}});
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=id=>document.getElementById(id);
 const T=[0,1,2,3,4];
@@ -194,6 +223,7 @@ function renderAdmin(){
   board($('miniBoard'),sc,tags,'m',innerWidth<600?44:52,fin?S.final:null);
   $('sampleNote').hidden=!S.sample;
   const ae=document.activeElement?.id;
+  renderCtl();
   $('cards').innerHTML=[0,1,2,3].map(roundCard).join('')+finalCard()+teamCard()+ruleCard();
   if(ae&&$(ae)){$(ae).focus();const v=$(ae).value;if(v!==undefined&&$(ae).setSelectionRange)try{$(ae).setSelectionRange(v.length,v.length)}catch(e){}}
 }
@@ -244,7 +274,7 @@ document.addEventListener('input',e=>{
   if(t.id?.startsWith('bet')){S.bets[+t.id.slice(3)]=t.value;if(!betsOk())S.final=[];commit();return}
   if(t.name==='mult'){S.mult=t.value;commit()}
 });
-function commit(){save();renderAdmin();if(!$('stage').hidden)renderStage()}
+function commit(){save();if(!$('admin').hidden)renderAdmin();if(!$('stage').hidden)renderStage()}
 
 // ---- 発表画面 ----
 function steps(){
@@ -254,15 +284,29 @@ function steps(){
   if(betsOk()&&S.final.length===5){s.push({k:'final'});s.push({k:'award'})}
   return s;
 }
+function label(x){return x.k==='title'?'タイトル':x.k==='round'?`第${x.r+1}回戦 結果`:x.k==='bet'?'賭けコイン発表':x.k==='final'?'最終戦 結果':'表彰'}
+function renderCtl(){
+  const st=steps();S.step=Math.min(S.step,st.length-1);const cur=st[S.step];
+  $('cpNow').textContent=label(cur)+(cur.k==='award'?`（${S.sub}/5 発表済み）`:'');
+  let nx;
+  if(cur.k==='award')nx=S.sub<5?`次：${5-S.sub}位を発表`:'これで最後です';
+  else nx=S.step<st.length-1?`次：${label(st[S.step+1])}`:'次：（得点を入力すると進めます）';
+  $('cpNext').textContent=nx;
+  $('cpSteps').innerHTML=st.map((x,i)=>`<button data-jump="${i}" ${i===S.step?'aria-current="step"':''}>${i+1}. ${label(x)}</button>`).join('');
+  $('cpConn').innerHTML=winOpen?'<span class="on">● 投影用ウィンドウとつながっています</span>':'投影用ウィンドウは開いていません（1画面のときは「この画面で投影」）';
+  $('sndBtn').textContent=S.sound?'効果音 オン':'効果音 オフ';
+}
+let lastKey=null;
 function renderStage(){
   const st=steps();S.step=Math.min(S.step,st.length-1);const cur=st[S.step],body=$('stBody');
-  $('stStep').textContent=`${S.step+1} / ${st.length}　（← → キーでも進めます）`;
-  $('sndBtn').textContent=S.sound?'効果音 オン':'効果音 オフ';
+  // 画面が切り替わったときだけ効果音と紙吹雪を出す
+  const key=S.step+':'+S.sub,changed=lastKey!==null&&key!==lastKey;lastKey=key;
+  if(changed)ding(cur.k==='award'&&S.sub===5?3:1);
   if(cur.k==='title'){
     $('stTitle').textContent='';$('stLead').textContent='';
     body.innerHTML=`<div class="title-scr"><div class="date" style="font-size:.9em">2026.12.23 忘年会</div><div class="big">ミニゲーム<br>対抗戦</div><div class="plates">${T.map(t=>`<span class="plate" style="--c:${COLORS[t]}">${esc(S.names[t])}</span>`).join('')}</div><div class="date" style="font-size:.75em">1〜4回戦で得点を稼ぎ、最終戦は得点を賭けて倍率勝負</div></div>`;return;
   }
-  if(cur.k==='award'){awardView(body);return}
+  if(cur.k==='award'){awardView(body,changed);return}
   if(!body.querySelector('.board'))body.innerHTML='<div class="board"></div>';
   const el=body.querySelector('.board'),rowH=Math.max(40,Math.min(110,(body.clientHeight-48)/5));
   if(cur.k==='round'){const r=cur.r,list=S.rounds[r];
@@ -276,25 +320,55 @@ function renderStage(){
     board(el,finals(),T.map(i=>'×'+multOf(i)),'s',rowH,S.final);
   }
 }
-function awardView(body){
+function awardView(body,changed){
   const f=finals(),o=ranking(f,S.final),pl=places(f,o);
   $('stTitle').textContent='表彰';$('stLead').textContent=S.sub>=5?'おめでとうございます！':'5位から順に発表します';
   // 下位から1つずつ表示する（S.sub = 表示済みの数）
   body.innerHTML=`<div class="podium">${o.map((t,k)=>`<div class="pl ${pl[t]===1?'p1':''} ${4-k<S.sub?'':'hide'}" style="--c:${COLORS[t]}"><span class="pos">${pl[t]}位</span><span class="nm" style="color:${COLORS[t]}">${esc(S.names[t])}</span><span class="sc">${f[t]}点</span></div>`).join('')}</div>`;
-  if(S.sub>=5)confetti();
+  if(S.sub>=5&&changed)confetti();
 }
 function go(d){
   const st=steps(),cur=st[S.step];
-  if(cur?.k==='award'&&(d>0?S.sub<5:S.sub>0)){S.sub+=d;save();ding(S.sub===5?3:1);renderStage();return}
-  const nx=Math.max(0,Math.min(st.length-1,S.step+d));if(nx===S.step)return;
-  S.step=nx;S.sub=0;save();ding(1);renderStage();
+  if(cur?.k==='award'&&(d>0?S.sub<5:S.sub>0))S.sub+=d;
+  else{const nx=Math.max(0,Math.min(st.length-1,S.step+d));if(nx===S.step)return;S.step=nx;S.sub=0}
+  commit();
 }
-$('openStage').onclick=()=>{$('admin').hidden=true;$('stage').hidden=false;$('stBody').innerHTML='';for(const k in shown)if(k[0]==='s')delete shown[k];renderStage();$('nextBtn').focus()};
-$('closeStage').onclick=()=>{$('stage').hidden=true;$('admin').hidden=false;$('confetti').hidden=true;try{document.fullscreenElement&&document.exitFullscreen()}catch(e){}renderAdmin()};
-$('nextBtn').onclick=()=>go(1);$('prevBtn').onclick=()=>go(-1);
-$('fsBtn').onclick=()=>{try{document.documentElement.requestFullscreen?.().catch(()=>{})}catch(e){}};
-$('sndBtn').onclick=()=>{S.sound=!S.sound;save();renderStage()};
-addEventListener('keydown',e=>{if($('stage').hidden||e.target.tagName==='INPUT')return;if(['ArrowRight',' ','Enter','PageDown'].includes(e.key)){e.preventDefault();go(1)}if(['ArrowLeft','PageUp'].includes(e.key)){e.preventDefault();go(-1)}if(e.key==='Escape')$('closeStage').click()});
+function jump(i){S.step=i;S.sub=0;commit()}
+function showStage(){
+  $('admin').hidden=true;$('stage').hidden=false;$('stBody').innerHTML='';
+  for(const k in shown)if(k[0]==='s')delete shown[k];
+  lastKey=null;renderStage();hint();
+}
+function closeStage(){$('stage').hidden=true;$('admin').hidden=false;$('confetti').hidden=true;$('hint').classList.add('off');try{document.fullscreenElement&&document.exitFullscreen()}catch(e){}renderAdmin()}
+function toggleFs(){try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.().catch(()=>{})}catch(e){}}
+// 操作のヒントは、開いた直後とマウスを動かしたときだけ数秒出して消す
+let hintT=0;
+function hint(){
+  const h=$('hint');
+  h.textContent=IS_WIN?'ダブルクリック：全画面（効果音もオンになります）　→ / スペース：次へ　←：戻る':'ダブルクリック：全画面　→ / スペース：次へ　←：戻る　Esc：運営画面へ';
+  h.classList.remove('off');$('stage').classList.remove('nocursor');
+  clearTimeout(hintT);hintT=setTimeout(()=>{h.classList.add('off');$('stage').classList.add('nocursor')},3000);
+}
+$('openWin').onclick=()=>{
+  stageWin=window.open(location.href.split('#')[0]+'#stage','bonenkai-stage','popup,width=1280,height=720');
+  if(!stageWin)$('cpConn').textContent='ウィンドウを開けませんでした。ブラウザのポップアップブロックを解除してください';
+};
+$('openStage').onclick=showStage;
+$('cpGo').onclick=()=>go(1);$('cpPrev').onclick=()=>go(-1);
+$('cpSteps').onclick=e=>{const b=e.target.closest('[data-jump]');if(b)jump(+b.dataset.jump)};
+$('sndBtn').onclick=()=>{S.sound=!S.sound;commit()};
+$('stage').addEventListener('dblclick',()=>{toggleFs();try{ac=ac||new AudioContext();ac.resume()}catch(e){}});
+$('stage').addEventListener('mousemove',hint);
+addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA')return;
+  const onStage=!$('stage').hidden;
+  // 運営画面では、プレゼン用リモコンの PageUp / PageDown と矢印キーで操作できる
+  const next=onStage?['ArrowRight',' ','Enter','PageDown']:['ArrowRight','PageDown'];
+  if(next.includes(e.key)){e.preventDefault();go(1)}
+  else if(['ArrowLeft','PageUp'].includes(e.key)){e.preventDefault();go(-1)}
+  else if(onStage&&(e.key==='f'||e.key==='F'))toggleFs();
+  else if(onStage&&e.key==='Escape'&&!IS_WIN&&!document.fullscreenElement)closeStage();
+});
 addEventListener('resize',()=>{$('stage').hidden?renderAdmin():renderStage()});
 
 // ---- 効果音（WebAudio） ----
@@ -325,7 +399,12 @@ function confetti(){
   requestAnimationFrame(f);
 }
 
-renderAdmin();
+if(IS_WIN){
+  document.title='忘年会スコアボード（投影用）';
+  showStage();
+  try{bc?.postMessage({type:'hello'})}catch(e){}
+  addEventListener('pagehide',()=>{try{bc?.postMessage({type:'bye'})}catch(e){}});
+}else{renderAdmin();try{bc?.postMessage({type:'ping'})}catch(e){}}
 }
 </script>
 </body>
