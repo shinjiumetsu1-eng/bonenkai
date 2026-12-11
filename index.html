@@ -64,6 +64,7 @@ h1{font:400 clamp(30px,4.6vw,46px)/1.1 "Dela Gothic One",sans-serif;margin:0;let
 .done{color:var(--green);font-weight:700;font-size:14px}
 .names{display:grid;gap:8px}
 .names label{display:grid;grid-template-columns:18px minmax(0,1fr);align-items:center;gap:8px}
+.gno{font-family:"Dela Gothic One";color:var(--gold);text-align:center}
 .dot{width:18px;height:18px;border-radius:50%;background:var(--c)}
 input[type=text],input[type=number]{width:100%;min-height:44px;font-size:16px;border-radius:10px;border:1px solid #9b4a5e;background:#1a0309;color:var(--ink);padding:0 12px}
 .bets{display:grid;gap:8px}
@@ -105,8 +106,10 @@ th{color:var(--sub);font-weight:500}
 .cp-foot .on{color:var(--green);font-weight:700}
 .top-btns{display:flex;flex-wrap:wrap;gap:8px}
 @media(max-width:600px){.ctlpanel{grid-template-columns:minmax(0,1fr)}.cp-btns .btn{flex:1}}
-.title-scr{text-align:center;display:grid;gap:3vh;place-items:center}
-.title-scr .big{font:400 clamp(40px,8vw,130px)/1.05 "Dela Gothic One",sans-serif;color:var(--gold);text-shadow:0 5px 0 #7a3b00,0 0 40px #ff9f1c66}
+.title-scr{text-align:center;display:grid;gap:2.2vh;place-items:center}
+.title-scr .big{font:400 clamp(34px,min(8vw,12vh),130px)/1.05 "Dela Gothic One",sans-serif;color:var(--gold);text-shadow:0 5px 0 #7a3b00,0 0 40px #ff9f1c66}
+.games{display:flex;flex-wrap:wrap;justify-content:center;gap:.3em 1.2em;font-weight:900;font-size:.85em}
+.games b{color:var(--gold);margin-right:.2em}
 .plates{display:flex;flex-wrap:wrap;justify-content:center;gap:1.2vw}
 .plate{padding:.3em 1em;border-radius:12px;border:3px solid var(--c);background:color-mix(in srgb,var(--c) 25%,transparent);font-weight:900}
 .podium{display:grid;gap:1vh;font-size:min(1em,3.9vh)}
@@ -153,19 +156,21 @@ const COLORS=['#ff4d6d','#38d39f','#4ea8ff','#ffb703','#b388ff'];
 const PTS=[5,4,3,2,1];
 const MULTS={b:[4,3,2,1,0],a:[5,4,3,2,1]};
 const KEY='bonenkai-score-v1';
-const blank=()=>({names:['Aチーム','Bチーム','Cチーム','Dチーム','Eチーム'],rounds:[[],[],[],[]],bets:['','','','',''],final:[],mult:'b',sound:true,sample:false,step:0,sub:0});
+const GAMES=['100グラムチャレンジ','紙飛行機大会','ピンポン球リレー','エンダーイヤーゲーム','マツケンサンバゲーム'];
+const blank=()=>({names:['Aチーム','Bチーム','Cチーム','Dチーム','Eチーム'],games:[...GAMES],rounds:[[],[],[],[]],bets:['','','','',''],final:[],mult:'b',sound:true,sample:false,step:0,sub:0});
 const sample=()=>({...blank(),names:['営業部','開発部','総務部','企画部','経理部'],rounds:[[1,0,3,2,4],[2,1,0,4,3],[0,3,1,2,4],[]],sample:true});
 let S;
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S&&window.claude?.hot?.data?.names)S=window.claude.hot.data;
 if(!S)S=sample();
+if(!Array.isArray(S.games))S.games=[...GAMES];
 window.claude?.hot?.snapshot?.(()=>S);
 // 運営ウィンドウと投影ウィンドウの間で、同じデータを共有する
 const IS_WIN=location.hash==='#stage';
 let bc=null;try{bc=new BroadcastChannel(KEY)}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}try{bc?.postMessage({type:'state',S})}catch(e){}};
 let winOpen=false,stageWin=null;
-function receive(next){S=next;if(!$('stage').hidden)renderStage();if(!$('admin').hidden)renderAdmin()}
+function receive(next){S=next;if(!Array.isArray(S.games))S.games=[...GAMES];if(!$('stage').hidden)renderStage();if(!$('admin').hidden)renderAdmin()}
 if(bc)bc.onmessage=e=>{const m=e.data;
   if(m?.type==='state')receive(m.S);
   if(m?.type==='hello'){winOpen=true;if(!IS_WIN){try{bc.postMessage({type:'state',S})}catch(e){}renderCtl()}}
@@ -177,6 +182,8 @@ const $=id=>document.getElementById(id);
 const T=[0,1,2,3,4];
 // チーム名が空欄のときに表示する名前
 const NM=i=>String(S.names[i]??'').trim()||'ABCDE'[i]+'チーム';
+// ゲーム名が空欄のときに表示する名前
+const GM=i=>String(S.games?.[i]??'').trim()||`第${i+1}ゲーム`;
 
 // ---- 計算 ----
 const doneRounds=()=>{let n=0;while(n<4&&S.rounds[n].length===5)n++;return n};
@@ -222,6 +229,11 @@ function fitNames(root){
     while(f>f0*.5&&(el.scrollHeight>el.clientHeight+f*.4||el.scrollWidth>el.clientWidth+1||(box&&el.offsetHeight>box.clientHeight))){f-=1;el.style.fontSize=f+'px'}
   }
 }
+function fitTitle(){
+  const h=$('stTitle');h.style.fontSize='';h.style.whiteSpace='nowrap';
+  const w=h.parentElement.clientWidth;let f=parseFloat(getComputedStyle(h).fontSize);
+  while(f>16&&h.scrollWidth>w){f-=1;h.style.fontSize=f+'px'}
+}
 function countTo(el,id,to){
   const from=shown[id]??0;shown[id]=to;
   if(from===to||matchMedia('(prefers-reduced-motion: reduce)').matches){el.textContent=to;return}
@@ -241,7 +253,7 @@ function renderAdmin(){
   $('sampleNote').hidden=!S.sample;
   const ae=document.activeElement?.id;
   renderCtl();
-  $('cards').innerHTML=[0,1,2,3].map(roundCard).join('')+finalCard()+teamCard()+ruleCard();
+  $('cards').innerHTML=[0,1,2,3].map(roundCard).join('')+finalCard()+teamCard()+gameCard()+ruleCard();
   if(ae&&$(ae)){$(ae).focus();const v=$(ae).value;if(v!==undefined&&$(ae).setSelectionRange)try{$(ae).setSelectionRange(v.length,v.length)}catch(e){}}
 }
 function picker(list,id,locked){
@@ -250,12 +262,12 @@ function picker(list,id,locked){
 }
 function roundCard(r){
   const list=S.rounds[r],locked=r>doneRounds();
-  return `<section class="card"><h2>第${r+1}回戦</h2><p>${locked?'前の回戦を先に入力してください':'1位のチームから順番に押してください'}</p>
+  return `<section class="card"><h2>第${r+1}回戦　${esc(GM(r))}</h2><p>${locked?'前の回戦を先に入力してください':'1位のチームから順番に押してください'}</p>
   ${picker(list,r,locked)}<div class="rowline">${list.length===5?'<span class="done">入力完了</span>':'<span></span>'}${list.length?`<button class="btn" data-undo="${r}">1つ戻す</button>`:''}</div></section>`;
 }
 function finalCard(){
   const ready=doneRounds()===4,p=P4(),errs=betErrors(),m=MULTS[S.mult];
-  let h=`<section class="card"><h2>最終戦（第5回戦）</h2><p>持ち点の中から賭けるコインを決め、順位に応じて${m.join('・')}倍で戻ります</p>`;
+  let h=`<section class="card"><h2>最終戦　${esc(GM(4))}</h2><p>持ち点の中から賭けるコインを決め、順位に応じて${m.join('・')}倍で戻ります</p>`;
   if(!ready)return h+'<p>第4回戦までの入力が終わると入力できます。</p></section>';
   h+=`<div class="bets">${T.map(i=>`<label><span class="dot" style="--c:${COLORS[i]}"></span><span>${esc(NM(i))} <small>持ち点 ${p[i]}</small>${errs[i]&&S.bets[i]!==''?`<br><span class="err">${errs[i]}</span>`:''}</span><input type="number" inputmode="numeric" min="0" max="${p[i]}" id="bet${i}" value="${esc(S.bets[i])}" placeholder="賭け"></label>`).join('')}</div>
   <div class="rowline"><button class="btn" data-allin>全チーム全額にする</button></div>`;
@@ -267,6 +279,9 @@ function finalCard(){
 }
 function teamCard(){
   return `<section class="card"><h2>チーム名</h2><p>発表画面にもこの名前で出ます</p><div class="names">${T.map(i=>`<label><span class="dot" style="--c:${COLORS[i]}"></span><input type="text" id="name${i}" value="${esc(S.names[i])}" placeholder="空欄なら「${'ABCDE'[i]}チーム」と表示" maxlength="14"></label>`).join('')}</div></section>`;
+}
+function gameCard(){
+  return `<section class="card"><h2>ゲーム名</h2><p>各回戦の見出しと発表画面に出ます</p><div class="names">${[0,1,2,3,4].map(i=>`<label><span class="gno">${i+1}</span><input type="text" id="game${i}" value="${esc(S.games[i]??'')}" placeholder="空欄なら「第${i+1}ゲーム」と表示" maxlength="20"></label>`).join('')}</div></section>`;
 }
 function ruleCard(){
   return `<section class="card"><h2>最終戦の倍率</h2><p>20万回のシミュレーション結果つき（各回戦の順位は運で決まり、全チームが全額賭けた場合）</p>
@@ -282,12 +297,13 @@ document.addEventListener('click',e=>{
   if(b.dataset.pick!==undefined){const id=b.dataset.pick,list=id==='f'?S.final:S.rounds[id];if(list.length<5){list.push(+b.dataset.t);ding(list.length===5?2:1)}S.sample=false;commit();return}
   if(b.dataset.undo!==undefined){const id=b.dataset.undo;(id==='f'?S.final:S.rounds[id]).pop();if(id!=='f'){for(let r=+id+1;r<4;r++)S.rounds[r]=[];S.final=[]}commit();return}
   if(b.dataset.allin!==undefined){const p=P4();S.bets=T.map(i=>String(p[i]));commit();return}
-  if(b.id==='resetBtn'){if(Date.now()-resetArm<4000){S={...blank(),names:S.names,mult:S.mult,sound:S.sound};commit()}else{resetArm=Date.now();b.textContent='もう一度押すと消えます';setTimeout(()=>{if(b.isConnected)b.textContent='すべて消して最初から'},4000)}return}
+  if(b.id==='resetBtn'){if(Date.now()-resetArm<4000){S={...blank(),names:S.names,games:S.games,mult:S.mult,sound:S.sound};commit()}else{resetArm=Date.now();b.textContent='もう一度押すと消えます';setTimeout(()=>{if(b.isConnected)b.textContent='すべて消して最初から'},4000)}return}
   if(b.id==='sampleBtn'){S=sample();commit();return}
 });
 document.addEventListener('input',e=>{
   const t=e.target;
   if(t.id?.startsWith('name')){S.names[+t.id.slice(4)]=t.value;commit();return}
+  if(t.id?.startsWith('game')){S.games[+t.id.slice(4)]=t.value;commit();return}
   if(t.id?.startsWith('bet')){S.bets[+t.id.slice(3)]=t.value;if(!betsOk())S.final=[];commit();return}
   if(t.name==='mult'){S.mult=t.value;commit()}
 });
@@ -301,7 +317,7 @@ function steps(){
   if(betsOk()&&S.final.length===5){s.push({k:'final'});s.push({k:'award'})}
   return s;
 }
-function label(x){return x.k==='title'?'タイトル':x.k==='round'?`第${x.r+1}回戦 結果`:x.k==='bet'?'賭けコイン発表':x.k==='final'?'最終戦 結果':'表彰'}
+function label(x){return x.k==='title'?'タイトル':x.k==='round'?`第${x.r+1}回戦 ${GM(x.r)}`:x.k==='bet'?'賭けコイン発表':x.k==='final'?`最終戦 ${GM(4)}`:'表彰'}
 function renderCtl(){
   const st=steps();S.step=Math.min(S.step,st.length-1);const cur=st[S.step];
   $('cpNow').textContent=label(cur)+(cur.k==='award'?`（${S.sub}/5 発表済み）`:'');
@@ -321,20 +337,20 @@ function renderStage(){
   if(changed)ding(cur.k==='award'&&S.sub===5?3:1);
   if(cur.k==='title'){
     $('stTitle').textContent='';$('stLead').textContent='';
-    body.innerHTML=`<div class="title-scr"><div class="date" style="font-size:.9em">2026.12.23 忘年会</div><div class="big">ミニゲーム<br>対抗戦</div><div class="plates">${T.map(t=>`<span class="plate" style="--c:${COLORS[t]}">${esc(NM(t))}</span>`).join('')}</div><div class="date" style="font-size:.75em">1〜4回戦で得点を稼ぎ、最終戦は得点を賭けて倍率勝負</div></div>`;return;
+    body.innerHTML=`<div class="title-scr"><div class="date" style="font-size:.9em">2026.12.23 忘年会</div><div class="big">ミニゲーム<br>対抗戦</div><div class="plates">${T.map(t=>`<span class="plate" style="--c:${COLORS[t]}">${esc(NM(t))}</span>`).join('')}</div><div class="games">${[0,1,2,3,4].map(i=>`<span><b>${'①②③④⑤'[i]}</b>${esc(GM(i))}</span>`).join('')}</div><div class="date" style="font-size:.75em">1〜4回戦で得点を稼ぎ、最終戦は得点を賭けて倍率勝負</div></div>`;return;
   }
   if(cur.k==='award'){awardView(body,changed);return}
   if(!body.querySelector('.board'))body.innerHTML='<div class="board"></div>';
   // 行の高さは、見出しを書き換えた後の残りの高さから決める
-  const el=body.querySelector('.board'),rh=()=>Math.max(40,Math.min(150,(body.clientHeight-48)/5));
+  const el=body.querySelector('.board'),rh=()=>{fitTitle();return Math.max(40,Math.min(150,(body.clientHeight-48)/5))};
   if(cur.k==='round'){const r=cur.r,list=S.rounds[r];
-    $('stTitle').textContent=`第${r+1}回戦 結果`;$('stLead').textContent=`勝ったのは ${NM(list[0])}！　1位5点・2位4点・3位3点・4位2点・5位1点`;
+    $('stTitle').textContent=`第${r+1}回戦 ${GM(r)}`;$('stLead').textContent=`結果発表！　勝ったのは ${NM(list[0])}　（1位5点・2位4点・3位3点・4位2点・5位1点）`;
     board(el,after(r+1),T.map(i=>'+'+PTS[list.indexOf(i)]),'s',rh());
   }else if(cur.k==='bet'){
-    $('stTitle').textContent='最終戦 賭けコイン発表';$('stLead').textContent=`順位に応じて ${MULTS[S.mult].join('・')} 倍で戻ってきます`;
+    $('stTitle').textContent='最終戦 賭けコイン発表';$('stLead').textContent=`最終戦「${GM(4)}」の順位に応じて ${MULTS[S.mult].join('・')} 倍で戻ってきます`;
     board(el,P4(),T.map(i=>'BET '+betOf(i)),'s',rh());
   }else{
-    $('stTitle').textContent='最終戦 結果';$('stLead').textContent='持ち点 − 賭け ＋ 賭け × 倍率';
+    $('stTitle').textContent=`最終戦 ${GM(4)}`;$('stLead').textContent='結果発表！　持ち点 − 賭け ＋ 賭け × 倍率';
     board(el,finals(),T.map(i=>'×'+multOf(i)),'s',rh(),S.final);
   }
 }
