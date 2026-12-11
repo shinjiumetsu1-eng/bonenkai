@@ -34,10 +34,11 @@ h1{font:400 clamp(30px,4.6vw,46px)/1.1 "Dela Gothic One",sans-serif;margin:0;let
 .marquee::before{content:"";position:absolute;inset:6px;border-radius:17px;pointer-events:none;border:5px dotted var(--gold);animation:blink 1.2s steps(1) infinite}
 @keyframes blink{50%{border-color:var(--gold2)}}
 .board{position:relative;transition:height .4s}
-.row{position:absolute;left:0;right:0;display:grid;grid-template-columns:auto minmax(6em,13em) minmax(0,1fr) auto;align-items:center;gap:12px;transition:top .8s cubic-bezier(.2,.8,.2,1)}
+.row{position:absolute;left:0;right:0;display:grid;grid-template-columns:auto minmax(7em,30%) minmax(0,1fr) auto;align-items:center;gap:12px;transition:top .8s cubic-bezier(.2,.8,.2,1)}
 .rk{width:2.2em;height:2.2em;border-radius:50%;display:grid;place-items:center;font-family:"Dela Gothic One";background:#ffffff1a;color:var(--ink)}
 .rk.r1{background:var(--gold);color:#3a1200}
-.nm{font-weight:900;font-size:1.15em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* チーム名は2行まで折り返し、それでも入らないときは文字を小さくする（fitNames） */
+.nm{font-weight:900;font-size:1.15em;line-height:1.2;max-height:2.4em;overflow:hidden;overflow-wrap:anywhere}
 .bar{height:62%;border-radius:8px;background:#ffffff12;position:relative;overflow:hidden}
 .bar i{position:absolute;inset:0 auto 0 0;border-radius:8px;transition:width .9s cubic-bezier(.2,.8,.2,1);background:linear-gradient(90deg,color-mix(in srgb,var(--c) 70%,#000),var(--c))}
 .sc{font-family:"Dela Gothic One";font-size:1.7em;min-width:3.2em;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -48,7 +49,7 @@ h1{font:400 clamp(30px,4.6vw,46px)/1.1 "Dela Gothic One",sans-serif;margin:0;let
 .legend{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:14px;color:var(--sub)}
 .legend b{color:var(--gold);font-family:"Dela Gothic One";font-weight:400;font-size:1.3em}
 /* 入力欄 */
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px;margin-top:20px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:16px;margin-top:20px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
 .card h2{font:400 22px/1.3 "Dela Gothic One",sans-serif;margin:0 0 4px;color:var(--gold)}
 .card p{margin:0 0 10px;color:var(--sub);font-size:14px}
@@ -82,7 +83,7 @@ th{color:var(--sub);font-weight:500}
 .err{color:var(--bad);font-size:14px;font-weight:700}
 .sample{margin:10px 0 0;font-size:14px;color:var(--sub)}
 /* 発表画面 */
-#stage{position:fixed;inset:0;z-index:10;background:radial-gradient(100% 80% at 50% 0%,#7a1230,var(--bg) 70%);display:flex;flex-direction:column;padding:max(2.5vh,env(safe-area-inset-top,0px)) max(4vw,16px,env(safe-area-inset-right,0px)) max(2.5vh,env(safe-area-inset-bottom,0px)) max(4vw,16px,env(safe-area-inset-left,0px));font-size:clamp(15px,2.1vw,30px)}
+#stage{position:fixed;inset:0;z-index:10;background:radial-gradient(100% 80% at 50% 0%,#7a1230,var(--bg) 70%);display:flex;flex-direction:column;padding:max(2.5vh,env(safe-area-inset-top,0px)) max(4vw,16px,env(safe-area-inset-right,0px)) max(2.5vh,env(safe-area-inset-bottom,0px)) max(4vw,16px,env(safe-area-inset-left,0px));font-size:clamp(15px,2.1vw,40px)}
 #stage .sh{display:flex;justify-content:space-between;align-items:center;gap:12px}
 #stage h2{font:400 clamp(28px,4.6vw,72px)/1.1 "Dela Gothic One",sans-serif;margin:0;color:var(--gold);text-shadow:0 3px 0 #7a3b00}
 #stage .lead{color:var(--sub);margin:.3em 0 0;font-size:.8em}
@@ -108,7 +109,7 @@ th{color:var(--sub);font-weight:500}
 .title-scr .big{font:400 clamp(40px,8vw,130px)/1.05 "Dela Gothic One",sans-serif;color:var(--gold);text-shadow:0 5px 0 #7a3b00,0 0 40px #ff9f1c66}
 .plates{display:flex;flex-wrap:wrap;justify-content:center;gap:1.2vw}
 .plate{padding:.3em 1em;border-radius:12px;border:3px solid var(--c);background:color-mix(in srgb,var(--c) 25%,transparent);font-weight:900}
-.podium{display:grid;gap:1.2vh;font-size:min(1em,4.2vh)}
+.podium{display:grid;gap:1vh;font-size:min(1em,3.9vh)}
 .pl{display:grid;grid-template-columns:4.2em minmax(0,1fr) auto;align-items:center;gap:1em;padding:.3em 1em;line-height:1.3;border-radius:16px;background:#ffffff0d;border:2px solid transparent;transition:opacity .5s,transform .5s}
 .pl.hide{opacity:0;transform:translateY(20px)}
 .pl .pos{font-family:"Dela Gothic One";font-size:1.4em;color:var(--sub)}
@@ -174,6 +175,8 @@ addEventListener('storage',e=>{if(e.key===KEY&&e.newValue&&!bc)try{receive(JSON.
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=id=>document.getElementById(id);
 const T=[0,1,2,3,4];
+// チーム名が空欄のときに表示する名前
+const NM=i=>String(S.names[i]??'').trim()||'ABCDE'[i]+'チーム';
 
 // ---- 計算 ----
 const doneRounds=()=>{let n=0;while(n<4&&S.rounds[n].length===5)n++;return n};
@@ -198,12 +201,26 @@ function board(el,sc,tags,key,rowH,tie){
     const t=+row.dataset.t,k=order.indexOf(t);
     row.style.top=k*rowH+'px';row.style.height=rowH+'px';
     const rk=row.querySelector('.rk');rk.textContent=pl[t];rk.className='rk'+(pl[t]===1?' r1':'');
-    row.querySelector('.nm').textContent=S.names[t];
+    row.querySelector('.nm').textContent=NM(t);
     row.querySelector('i').style.width=Math.max(0,sc[t])/max*100+'%';
     const tag=row.querySelector('.tag'),tx=tags?tags[t]:'';
     if(tag.textContent!==tx){tag.textContent=tx;tag.hidden=!tx;tag.className='tag pop'+(tx==='×0'?' x0':'')}
     countTo(row.querySelector('.sc'),key+t,sc[t]);
   });
+  fitNames(el);
+}
+function fitNames(root){
+  // まず1行のまま少し小さくして収める。それでも入らない長い名前だけ2行に折り返す
+  for(const el of root.querySelectorAll('.nm')){
+    el.style.fontSize='';el.style.whiteSpace='nowrap';
+    const box=el.closest('.row,.pl'),f0=parseFloat(getComputedStyle(el).fontSize);
+    let f=f0;
+    while(f>f0*.75&&el.scrollWidth>el.clientWidth+1){f-=1;el.style.fontSize=f+'px'}
+    if(el.scrollWidth<=el.clientWidth+1)continue;
+    el.style.whiteSpace='';f=f0;el.style.fontSize='';
+    // 太字の文字は行の枠から数ピクセルはみ出すため、3行目にかかったときだけ「入らない」とみなす
+    while(f>f0*.5&&(el.scrollHeight>el.clientHeight+f*.4||el.scrollWidth>el.clientWidth+1||(box&&el.offsetHeight>box.clientHeight))){f-=1;el.style.fontSize=f+'px'}
+  }
 }
 function countTo(el,id,to){
   const from=shown[id]??0;shown[id]=to;
@@ -228,8 +245,8 @@ function renderAdmin(){
   if(ae&&$(ae)){$(ae).focus();const v=$(ae).value;if(v!==undefined&&$(ae).setSelectionRange)try{$(ae).setSelectionRange(v.length,v.length)}catch(e){}}
 }
 function picker(list,id,locked){
-  return `<div class="tbtns">${T.map(t=>{const k=list.indexOf(t);return `<button class="tbtn" style="--c:${COLORS[t]}" data-pick="${id}" data-t="${t}" ${k>=0||locked?'disabled':''}>${esc(S.names[t])}${k>=0?`<small>${k+1}位</small>`:''}</button>`}).join('')}</div>
-  <div class="order">${list.map((t,k)=>`<span class="chip" style="--c:${COLORS[t]}"><b>${k+1}位</b>${esc(S.names[t])}</span>`).join('')}</div>`;
+  return `<div class="tbtns">${T.map(t=>{const k=list.indexOf(t);return `<button class="tbtn" style="--c:${COLORS[t]}" data-pick="${id}" data-t="${t}" ${k>=0||locked?'disabled':''}>${esc(NM(t))}${k>=0?`<small>${k+1}位</small>`:''}</button>`}).join('')}</div>
+  <div class="order">${list.map((t,k)=>`<span class="chip" style="--c:${COLORS[t]}"><b>${k+1}位</b>${esc(NM(t))}</span>`).join('')}</div>`;
 }
 function roundCard(r){
   const list=S.rounds[r],locked=r>doneRounds();
@@ -240,16 +257,16 @@ function finalCard(){
   const ready=doneRounds()===4,p=P4(),errs=betErrors(),m=MULTS[S.mult];
   let h=`<section class="card"><h2>最終戦（第5回戦）</h2><p>持ち点の中から賭けるコインを決め、順位に応じて${m.join('・')}倍で戻ります</p>`;
   if(!ready)return h+'<p>第4回戦までの入力が終わると入力できます。</p></section>';
-  h+=`<div class="bets">${T.map(i=>`<label><span class="dot" style="--c:${COLORS[i]}"></span><span>${esc(S.names[i])} <small>持ち点 ${p[i]}</small>${errs[i]&&S.bets[i]!==''?`<br><span class="err">${errs[i]}</span>`:''}</span><input type="number" inputmode="numeric" min="0" max="${p[i]}" id="bet${i}" value="${esc(S.bets[i])}" placeholder="賭け"></label>`).join('')}</div>
+  h+=`<div class="bets">${T.map(i=>`<label><span class="dot" style="--c:${COLORS[i]}"></span><span>${esc(NM(i))} <small>持ち点 ${p[i]}</small>${errs[i]&&S.bets[i]!==''?`<br><span class="err">${errs[i]}</span>`:''}</span><input type="number" inputmode="numeric" min="0" max="${p[i]}" id="bet${i}" value="${esc(S.bets[i])}" placeholder="賭け"></label>`).join('')}</div>
   <div class="rowline"><button class="btn" data-allin>全チーム全額にする</button></div>`;
   if(!betsOk())return h+'<p style="margin-top:10px">5チームの賭けを入れると、順位を入力できます。</p></section>';
   h+=`<p style="margin-top:14px">最終戦の順位（1位から順に）</p>${picker(S.final,'f',false)}<div class="rowline">${S.final.length===5?'<span class="done">入力完了</span>':'<span></span>'}${S.final.length?'<button class="btn" data-undo="f">1つ戻す</button>':''}</div>`;
   if(S.final.length===5){const f=finals(),o=ranking(f,S.final),pl=places(f,o);
-    h+=`<div class="scroll"><table><tr><th>チーム</th><th>持ち点</th><th>賭け</th><th>倍率</th><th>最終</th><th>順位</th></tr>${o.map(i=>`<tr><td>${esc(S.names[i])}</td><td>${p[i]}</td><td>${betOf(i)}</td><td>×${multOf(i)}</td><td><b>${f[i]}</b></td><td>${pl[i]}位</td></tr>`).join('')}</table></div>`}
+    h+=`<div class="scroll"><table><tr><th>チーム</th><th>持ち点</th><th>賭け</th><th>倍率</th><th>最終</th><th>順位</th></tr>${o.map(i=>`<tr><td>${esc(NM(i))}</td><td>${p[i]}</td><td>${betOf(i)}</td><td>×${multOf(i)}</td><td><b>${f[i]}</b></td><td>${pl[i]}位</td></tr>`).join('')}</table></div>`}
   return h+'</section>';
 }
 function teamCard(){
-  return `<section class="card"><h2>チーム名</h2><p>発表画面にもこの名前で出ます</p><div class="names">${T.map(i=>`<label><span class="dot" style="--c:${COLORS[i]}"></span><input type="text" id="name${i}" value="${esc(S.names[i])}" maxlength="14"></label>`).join('')}</div></section>`;
+  return `<section class="card"><h2>チーム名</h2><p>発表画面にもこの名前で出ます</p><div class="names">${T.map(i=>`<label><span class="dot" style="--c:${COLORS[i]}"></span><input type="text" id="name${i}" value="${esc(S.names[i])}" placeholder="空欄なら「${'ABCDE'[i]}チーム」と表示" maxlength="14"></label>`).join('')}</div></section>`;
 }
 function ruleCard(){
   return `<section class="card"><h2>最終戦の倍率</h2><p>20万回のシミュレーション結果つき（各回戦の順位は運で決まり、全チームが全額賭けた場合）</p>
@@ -270,7 +287,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('input',e=>{
   const t=e.target;
-  if(t.id?.startsWith('name')){S.names[+t.id.slice(4)]=t.value||'チーム';commit();return}
+  if(t.id?.startsWith('name')){S.names[+t.id.slice(4)]=t.value;commit();return}
   if(t.id?.startsWith('bet')){S.bets[+t.id.slice(3)]=t.value;if(!betsOk())S.final=[];commit();return}
   if(t.name==='mult'){S.mult=t.value;commit()}
 });
@@ -304,27 +321,29 @@ function renderStage(){
   if(changed)ding(cur.k==='award'&&S.sub===5?3:1);
   if(cur.k==='title'){
     $('stTitle').textContent='';$('stLead').textContent='';
-    body.innerHTML=`<div class="title-scr"><div class="date" style="font-size:.9em">2026.12.23 忘年会</div><div class="big">ミニゲーム<br>対抗戦</div><div class="plates">${T.map(t=>`<span class="plate" style="--c:${COLORS[t]}">${esc(S.names[t])}</span>`).join('')}</div><div class="date" style="font-size:.75em">1〜4回戦で得点を稼ぎ、最終戦は得点を賭けて倍率勝負</div></div>`;return;
+    body.innerHTML=`<div class="title-scr"><div class="date" style="font-size:.9em">2026.12.23 忘年会</div><div class="big">ミニゲーム<br>対抗戦</div><div class="plates">${T.map(t=>`<span class="plate" style="--c:${COLORS[t]}">${esc(NM(t))}</span>`).join('')}</div><div class="date" style="font-size:.75em">1〜4回戦で得点を稼ぎ、最終戦は得点を賭けて倍率勝負</div></div>`;return;
   }
   if(cur.k==='award'){awardView(body,changed);return}
   if(!body.querySelector('.board'))body.innerHTML='<div class="board"></div>';
-  const el=body.querySelector('.board'),rowH=Math.max(40,Math.min(110,(body.clientHeight-48)/5));
+  // 行の高さは、見出しを書き換えた後の残りの高さから決める
+  const el=body.querySelector('.board'),rh=()=>Math.max(40,Math.min(150,(body.clientHeight-48)/5));
   if(cur.k==='round'){const r=cur.r,list=S.rounds[r];
-    $('stTitle').textContent=`第${r+1}回戦 結果`;$('stLead').textContent=`勝ったのは ${S.names[list[0]]}！　1位5点・2位4点・3位3点・4位2点・5位1点`;
-    board(el,after(r+1),T.map(i=>'+'+PTS[list.indexOf(i)]),'s',rowH);
+    $('stTitle').textContent=`第${r+1}回戦 結果`;$('stLead').textContent=`勝ったのは ${NM(list[0])}！　1位5点・2位4点・3位3点・4位2点・5位1点`;
+    board(el,after(r+1),T.map(i=>'+'+PTS[list.indexOf(i)]),'s',rh());
   }else if(cur.k==='bet'){
     $('stTitle').textContent='最終戦 賭けコイン発表';$('stLead').textContent=`順位に応じて ${MULTS[S.mult].join('・')} 倍で戻ってきます`;
-    board(el,P4(),T.map(i=>'BET '+betOf(i)),'s',rowH);
+    board(el,P4(),T.map(i=>'BET '+betOf(i)),'s',rh());
   }else{
     $('stTitle').textContent='最終戦 結果';$('stLead').textContent='持ち点 − 賭け ＋ 賭け × 倍率';
-    board(el,finals(),T.map(i=>'×'+multOf(i)),'s',rowH,S.final);
+    board(el,finals(),T.map(i=>'×'+multOf(i)),'s',rh(),S.final);
   }
 }
 function awardView(body,changed){
   const f=finals(),o=ranking(f,S.final),pl=places(f,o);
   $('stTitle').textContent='表彰';$('stLead').textContent=S.sub>=5?'おめでとうございます！':'5位から順に発表します';
   // 下位から1つずつ表示する（S.sub = 表示済みの数）
-  body.innerHTML=`<div class="podium">${o.map((t,k)=>`<div class="pl ${pl[t]===1?'p1':''} ${4-k<S.sub?'':'hide'}" style="--c:${COLORS[t]}"><span class="pos">${pl[t]}位</span><span class="nm" style="color:${COLORS[t]}">${esc(S.names[t])}</span><span class="sc">${f[t]}点</span></div>`).join('')}</div>`;
+  body.innerHTML=`<div class="podium">${o.map((t,k)=>`<div class="pl ${pl[t]===1?'p1':''} ${4-k<S.sub?'':'hide'}" style="--c:${COLORS[t]}"><span class="pos">${pl[t]}位</span><span class="nm" style="color:${COLORS[t]}">${esc(NM(t))}</span><span class="sc">${f[t]}点</span></div>`).join('')}</div>`;
+  fitNames(body);
   if(S.sub>=5&&changed)confetti();
 }
 function go(d){
@@ -399,6 +418,7 @@ function confetti(){
   requestAnimationFrame(f);
 }
 
+document.fonts?.ready?.then(()=>{$('stage').hidden?renderAdmin():renderStage()});
 if(IS_WIN){
   document.title='忘年会スコアボード（投影用）';
   showStage();
