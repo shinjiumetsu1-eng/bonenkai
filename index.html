@@ -12,7 +12,7 @@
 /* VOICE occasion: 会社の忘年会、プロジェクターで映す
    IDEA テレビのクイズ番組の得点ボード。電飾の縁取りと金色の文字
    PICTURE チームごとの得点バー。順位が変わると行が入れ替わる
-   COLOUR 深いワインレッドの舞台、金、白、チーム5色
+   COLOUR 深いワインレッドの舞台、金、白、チーム4色
    TYPE Dela Gothic One + Zen Kaku Gothic New
    LAYOUT 運営画面＝上に得点ボード、下に入力。発表画面＝画面いっぱいのボード */
 :root{color-scheme:dark;--bg:#22040d;--stage:#3a0816;--panel:#2e0712;--line:#6b2135;--ink:#fff7ec;--sub:#e6c9b8;--gold:#ffc93c;--gold2:#ff9f1c;--green:#38d39f;--bad:#ff6b7a}
@@ -53,7 +53,7 @@ h1{font:400 clamp(30px,4.6vw,46px)/1.1 "Dela Gothic One",sans-serif;margin:0;let
 .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
 .card h2{font:400 22px/1.3 "Dela Gothic One",sans-serif;margin:0 0 4px;color:var(--gold)}
 .card p{margin:0 0 10px;color:var(--sub);font-size:14px}
-.tbtns{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.tbtns{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .tbtn{min-height:56px;border-radius:12px;border:2px solid var(--c);background:color-mix(in srgb,var(--c) 18%,transparent);color:var(--ink);font-weight:900;cursor:pointer;padding:4px;line-height:1.25;overflow-wrap:anywhere;font-size:14px}
 .tbtn[disabled]{opacity:.35;cursor:default}
 .tbtn small{display:block;color:var(--gold);font-size:13px}
@@ -152,17 +152,21 @@ th{color:var(--sub);font-weight:500}
 
 <script>
 {
-const COLORS=['#ff4d6d','#38d39f','#4ea8ff','#ffb703','#b388ff'];
-const PTS=[5,4,3,2,1];
-const MULTS={b:[4,3,2,1,0],a:[5,4,3,2,1]};
-const KEY='bonenkai-score-v1';
-const GAMES=['100グラムチャレンジ','紙飛行機大会','ピンポン球リレー','エンダーイヤーゲーム','マツケンサンバゲーム'];
-const blank=()=>({names:['Aチーム','Bチーム','Cチーム','Dチーム','Eチーム'],games:[...GAMES],rounds:[[],[],[],[]],bets:['','','','',''],final:[],mult:'b',sound:true,sample:false,step:0,sub:0});
-const sample=()=>({...blank(),names:['営業部','開発部','総務部','企画部','経理部'],rounds:[[1,0,3,2,4],[2,1,0,4,3],[0,3,1,2,4],[]],sample:true});
+// NT = チーム数、NR = 得点を稼ぐ回戦の数（この後に最終戦が1回ある）
+const NT=4,NR=3;
+const COLORS=['#ff4d6d','#38d39f','#4ea8ff','#ffb703'];
+const PTS=[4,3,2,1];
+const MULTS={b:[3,2,1,0],a:[4,3,2,1]};
+const KEY='bonenkai-score-v2';
+const GAMES=['紙飛行機大会','ピンポン球リレー','エンダーイヤーゲーム','マツケンサンバゲーム'];
+const PTXT=PTS.map((p,i)=>`${i+1}位${p}点`).join('・');
+const blank=()=>({names:['Aチーム','Bチーム','Cチーム','Dチーム'],games:[...GAMES],rounds:[[],[],[]],bets:['','','',''],final:[],mult:'b',sound:true,sample:false,step:0,sub:0});
+const sample=()=>({...blank(),rounds:[[1,0,3,2],[2,1,0,3],[]],sample:true});
 let S;
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S&&window.claude?.hot?.data?.names)S=window.claude.hot.data;
-if(!S)S=sample();
+// 以前の5チーム版のデータが残っていたら使わない
+if(!S||S.names?.length!==NT||S.rounds?.length!==NR)S=blank();
 if(!Array.isArray(S.games))S.games=[...GAMES];
 window.claude?.hot?.snapshot?.(()=>S);
 // 運営ウィンドウと投影ウィンドウの間で、同じデータを共有する
@@ -179,19 +183,20 @@ if(bc)bc.onmessage=e=>{const m=e.data;
 addEventListener('storage',e=>{if(e.key===KEY&&e.newValue&&!bc)try{receive(JSON.parse(e.newValue))}catch(err){}});
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=id=>document.getElementById(id);
-const T=[0,1,2,3,4];
+const T=[0,1,2,3];
+const GI=[0,1,2,3];
 // チーム名が空欄のときに表示する名前
-const NM=i=>String(S.names[i]??'').trim()||'ABCDE'[i]+'チーム';
+const NM=i=>String(S.names[i]??'').trim()||'ABCD'[i]+'チーム';
 // ゲーム名が空欄のときに表示する名前
 const GM=i=>String(S.games?.[i]??'').trim()||`第${i+1}ゲーム`;
 
 // ---- 計算 ----
-const doneRounds=()=>{let n=0;while(n<4&&S.rounds[n].length===5)n++;return n};
-function after(n){const p=[0,0,0,0,0];for(let r=0;r<n;r++)S.rounds[r].forEach((t,i)=>p[t]+=PTS[i]);return p}
-const P4=()=>after(4);
+const doneRounds=()=>{let n=0;while(n<NR&&S.rounds[n]?.length===NT)n++;return n};
+function after(n){const p=T.map(()=>0);for(let r=0;r<n;r++)S.rounds[r].forEach((t,i)=>p[t]+=PTS[i]);return p}
+const P4=()=>after(NR);
 const betOf=i=>{const v=parseInt(S.bets[i],10);return Number.isFinite(v)?v:null};
 function betErrors(){const p=P4();return T.map(i=>{const b=betOf(i);if(b===null)return '未入力';if(b<0)return '0以上';if(b>p[i])return `持ち点(${p[i]})まで`;return ''})}
-const betsOk=()=>doneRounds()===4&&betErrors().every(e=>!e);
+const betsOk=()=>doneRounds()===NR&&betErrors().every(e=>!e);
 const multOf=i=>MULTS[S.mult][S.final.indexOf(i)];
 function finals(){const p=P4();return T.map(i=>p[i]-betOf(i)+betOf(i)*multOf(i))}
 // 同点は最終戦の順位が上のチームを上にする
@@ -202,8 +207,8 @@ function places(sc,order){const pl=[];order.forEach((t,k)=>{pl[t]=k>0&&sc[t]===s
 const shown={};
 function board(el,sc,tags,key,rowH,tie){
   const order=ranking(sc,tie),pl=places(sc,order),max=Math.max(1,...sc);
-  if(el.children.length!==5)el.innerHTML=T.map(t=>`<div class="row" data-t="${t}" style="--c:${COLORS[t]}"><div class="rk"></div><div class="nm"></div><div class="bar"><i></i><span class="tag" hidden></span></div><div class="sc">0</div></div>`).join('');
-  el.style.height=rowH*5+'px';
+  if(el.children.length!==NT)el.innerHTML=T.map(t=>`<div class="row" data-t="${t}" style="--c:${COLORS[t]}"><div class="rk"></div><div class="nm"></div><div class="bar"><i></i><span class="tag" hidden></span></div><div class="sc">0</div></div>`).join('');
+  el.style.height=rowH*NT+'px';
   [...el.children].forEach(row=>{
     const t=+row.dataset.t,k=order.indexOf(t);
     row.style.top=k*rowH+'px';row.style.height=rowH+'px';
@@ -244,16 +249,16 @@ function countTo(el,id,to){
 
 // ---- 運営画面 ----
 function renderAdmin(){
-  const n=doneRounds(),fin=betsOk()&&S.final.length===5;
+  const n=doneRounds(),fin=betsOk()&&S.final.length===NT;
   let sc,tags=null,title,note='';
   if(fin){sc=finals();tags=T.map(i=>'×'+multOf(i));title='最終結果';note='持ち点 − 賭け ＋ 賭け×倍率'}
-  else{sc=after(n);title=n?`第${n}回戦 終了時点`:'スタート前';const last=S.rounds[n-1];if(last)tags=T.map(i=>'+'+PTS[last.indexOf(i)]);note='1位5点・2位4点・3位3点・4位2点・5位1点'}
+  else{sc=after(n);title=n?`第${n}回戦 終了時点`:'スタート前';const last=S.rounds[n-1];if(last)tags=T.map(i=>'+'+PTS[last.indexOf(i)]);note=PTXT}
   $('boardTitle').innerHTML=`<b>${title}</b>`;$('boardNote').textContent=note;
   board($('miniBoard'),sc,tags,'m',innerWidth<600?44:52,fin?S.final:null);
   $('sampleNote').hidden=!S.sample;
   const ae=document.activeElement?.id;
   renderCtl();
-  $('cards').innerHTML=[0,1,2,3].map(roundCard).join('')+finalCard()+teamCard()+gameCard()+ruleCard();
+  $('cards').innerHTML=[0,1,2].map(roundCard).join('')+finalCard()+teamCard()+gameCard()+ruleCard();
   if(ae&&$(ae)){$(ae).focus();const v=$(ae).value;if(v!==undefined&&$(ae).setSelectionRange)try{$(ae).setSelectionRange(v.length,v.length)}catch(e){}}
 }
 function picker(list,id,locked){
@@ -263,39 +268,39 @@ function picker(list,id,locked){
 function roundCard(r){
   const list=S.rounds[r],locked=r>doneRounds();
   return `<section class="card"><h2>第${r+1}回戦　${esc(GM(r))}</h2><p>${locked?'前の回戦を先に入力してください':'1位のチームから順番に押してください'}</p>
-  ${picker(list,r,locked)}<div class="rowline">${list.length===5?'<span class="done">入力完了</span>':'<span></span>'}${list.length?`<button class="btn" data-undo="${r}">1つ戻す</button>`:''}</div></section>`;
+  ${picker(list,r,locked)}<div class="rowline">${list.length===NT?'<span class="done">入力完了</span>':'<span></span>'}${list.length?`<button class="btn" data-undo="${r}">1つ戻す</button>`:''}</div></section>`;
 }
 function finalCard(){
-  const ready=doneRounds()===4,p=P4(),errs=betErrors(),m=MULTS[S.mult];
-  let h=`<section class="card"><h2>最終戦　${esc(GM(4))}</h2><p>持ち点の中から賭けるコインを決め、順位に応じて${m.join('・')}倍で戻ります</p>`;
-  if(!ready)return h+'<p>第4回戦までの入力が終わると入力できます。</p></section>';
+  const ready=doneRounds()===NR,p=P4(),errs=betErrors(),m=MULTS[S.mult];
+  let h=`<section class="card"><h2>最終戦　${esc(GM(NR))}</h2><p>持ち点の中から賭けるコインを決め、順位に応じて${m.join('・')}倍で戻ります</p>`;
+  if(!ready)return h+`<p>第${NR}回戦までの入力が終わると入力できます。</p></section>`;
   h+=`<div class="bets">${T.map(i=>`<label><span class="dot" style="--c:${COLORS[i]}"></span><span>${esc(NM(i))} <small>持ち点 ${p[i]}</small>${errs[i]&&S.bets[i]!==''?`<br><span class="err">${errs[i]}</span>`:''}</span><input type="number" inputmode="numeric" min="0" max="${p[i]}" id="bet${i}" value="${esc(S.bets[i])}" placeholder="賭け"></label>`).join('')}</div>
   <div class="rowline"><button class="btn" data-allin>全チーム全額にする</button></div>`;
-  if(!betsOk())return h+'<p style="margin-top:10px">5チームの賭けを入れると、順位を入力できます。</p></section>';
-  h+=`<p style="margin-top:14px">最終戦の順位（1位から順に）</p>${picker(S.final,'f',false)}<div class="rowline">${S.final.length===5?'<span class="done">入力完了</span>':'<span></span>'}${S.final.length?'<button class="btn" data-undo="f">1つ戻す</button>':''}</div>`;
-  if(S.final.length===5){const f=finals(),o=ranking(f,S.final),pl=places(f,o);
+  if(!betsOk())return h+`<p style="margin-top:10px">${NT}チームの賭けを入れると、順位を入力できます。</p></section>`;
+  h+=`<p style="margin-top:14px">最終戦の順位（1位から順に）</p>${picker(S.final,'f',false)}<div class="rowline">${S.final.length===NT?'<span class="done">入力完了</span>':'<span></span>'}${S.final.length?'<button class="btn" data-undo="f">1つ戻す</button>':''}</div>`;
+  if(S.final.length===NT){const f=finals(),o=ranking(f,S.final),pl=places(f,o);
     h+=`<div class="scroll"><table><tr><th>チーム</th><th>持ち点</th><th>賭け</th><th>倍率</th><th>最終</th><th>順位</th></tr>${o.map(i=>`<tr><td>${esc(NM(i))}</td><td>${p[i]}</td><td>${betOf(i)}</td><td>×${multOf(i)}</td><td><b>${f[i]}</b></td><td>${pl[i]}位</td></tr>`).join('')}</table></div>`}
   return h+'</section>';
 }
 function teamCard(){
-  return `<section class="card"><h2>チーム名</h2><p>発表画面にもこの名前で出ます</p><div class="names">${T.map(i=>`<label><span class="dot" style="--c:${COLORS[i]}"></span><input type="text" id="name${i}" value="${esc(S.names[i])}" placeholder="空欄なら「${'ABCDE'[i]}チーム」と表示" maxlength="14"></label>`).join('')}</div></section>`;
+  return `<section class="card"><h2>チーム名</h2><p>発表画面にもこの名前で出ます</p><div class="names">${T.map(i=>`<label><span class="dot" style="--c:${COLORS[i]}"></span><input type="text" id="name${i}" value="${esc(S.names[i])}" placeholder="空欄なら「${'ABCD'[i]}チーム」と表示" maxlength="14"></label>`).join('')}</div></section>`;
 }
 function gameCard(){
-  return `<section class="card"><h2>ゲーム名</h2><p>各回戦の見出しと発表画面に出ます</p><div class="names">${[0,1,2,3,4].map(i=>`<label><span class="gno">${i+1}</span><input type="text" id="game${i}" value="${esc(S.games[i]??'')}" placeholder="空欄なら「第${i+1}ゲーム」と表示" maxlength="20"></label>`).join('')}</div></section>`;
+  return `<section class="card"><h2>ゲーム名</h2><p>各回戦の見出しと発表画面に出ます</p><div class="names">${GI.map(i=>`<label><span class="gno">${i+1}</span><input type="text" id="game${i}" value="${esc(S.games[i]??'')}" placeholder="空欄なら「第${i+1}ゲーム」と表示" maxlength="20"></label>`).join('')}</div></section>`;
 }
 function ruleCard(){
   return `<section class="card"><h2>最終戦の倍率</h2><p>20万回のシミュレーション結果つき（各回戦の順位は運で決まり、全チームが全額賭けた場合）</p>
   <div class="opts">
-  <label class="opt"><input type="radio" name="mult" value="b" ${S.mult==='b'?'checked':''}><div><b>4・3・2・1・0倍（おすすめ）</b><br><span>5位は賭けたコインを失う。4回目時点の最下位が優勝する確率 6.2%、首位が逃げ切る確率 32%</span></div></label>
-  <label class="opt"><input type="radio" name="mult" value="a" ${S.mult==='a'?'checked':''}><div><b>5・4・3・2・1倍</b><br><span>どの順位でも損をしないため、全員が全額賭けるのが正解になる。最下位の優勝 4.0%、首位の逃げ切り 36%</span></div></label>
+  <label class="opt"><input type="radio" name="mult" value="b" ${S.mult==='b'?'checked':''}><div><b>3・2・1・0倍（おすすめ）</b><br><span>4位は賭けたコインを失う。3回戦終了時点の最下位が優勝する確率 11.4%、首位が逃げ切る確率 36%</span></div></label>
+  <label class="opt"><input type="radio" name="mult" value="a" ${S.mult==='a'?'checked':''}><div><b>4・3・2・1倍</b><br><span>どの順位でも損をしないため、全員が全額賭けるのが正解になる。最下位の優勝 7.0%、首位の逃げ切り 41%</span></div></label>
   </div>
   <div class="rowline"><button class="btn" id="sampleBtn">サンプルを入れる</button><button class="btn warn" id="resetBtn">すべて消して最初から</button></div></section>`;
 }
 let resetArm=0;
 document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.pick!==undefined){const id=b.dataset.pick,list=id==='f'?S.final:S.rounds[id];if(list.length<5){list.push(+b.dataset.t);ding(list.length===5?2:1)}S.sample=false;commit();return}
-  if(b.dataset.undo!==undefined){const id=b.dataset.undo;(id==='f'?S.final:S.rounds[id]).pop();if(id!=='f'){for(let r=+id+1;r<4;r++)S.rounds[r]=[];S.final=[]}commit();return}
+  if(b.dataset.pick!==undefined){const id=b.dataset.pick,list=id==='f'?S.final:S.rounds[id];if(list.length<NT){list.push(+b.dataset.t);ding(list.length===NT?2:1)}S.sample=false;commit();return}
+  if(b.dataset.undo!==undefined){const id=b.dataset.undo;(id==='f'?S.final:S.rounds[id]).pop();if(id!=='f'){for(let r=+id+1;r<NR;r++)S.rounds[r]=[];S.final=[]}commit();return}
   if(b.dataset.allin!==undefined){const p=P4();S.bets=T.map(i=>String(p[i]));commit();return}
   if(b.id==='resetBtn'){if(Date.now()-resetArm<4000){S={...blank(),names:S.names,games:S.games,mult:S.mult,sound:S.sound};commit()}else{resetArm=Date.now();b.textContent='もう一度押すと消えます';setTimeout(()=>{if(b.isConnected)b.textContent='すべて消して最初から'},4000)}return}
   if(b.id==='sampleBtn'){S=sample();commit();return}
@@ -314,15 +319,15 @@ function steps(){
   const s=[{k:'title'}],n=doneRounds();
   for(let r=0;r<n;r++)s.push({k:'round',r});
   if(betsOk())s.push({k:'bet'});
-  if(betsOk()&&S.final.length===5){s.push({k:'final'});s.push({k:'award'})}
+  if(betsOk()&&S.final.length===NT){s.push({k:'final'});s.push({k:'award'})}
   return s;
 }
-function label(x){return x.k==='title'?'タイトル':x.k==='round'?`第${x.r+1}回戦 ${GM(x.r)}`:x.k==='bet'?'賭けコイン発表':x.k==='final'?`最終戦 ${GM(4)}`:'表彰'}
+function label(x){return x.k==='title'?'タイトル':x.k==='round'?`第${x.r+1}回戦 ${GM(x.r)}`:x.k==='bet'?'賭けコイン発表':x.k==='final'?`最終戦 ${GM(NR)}`:'表彰'}
 function renderCtl(){
   const st=steps();S.step=Math.min(S.step,st.length-1);const cur=st[S.step];
-  $('cpNow').textContent=label(cur)+(cur.k==='award'?`（${S.sub}/5 発表済み）`:'');
+  $('cpNow').textContent=label(cur)+(cur.k==='award'?`（${S.sub}/${NT} 発表済み）`:'');
   let nx;
-  if(cur.k==='award')nx=S.sub<5?`次：${5-S.sub}位を発表`:'これで最後です';
+  if(cur.k==='award')nx=S.sub<NT?`次：${NT-S.sub}位を発表`:'これで最後です';
   else nx=S.step<st.length-1?`次：${label(st[S.step+1])}`:'次：（得点を入力すると進めます）';
   $('cpNext').textContent=nx;
   $('cpSteps').innerHTML=st.map((x,i)=>`<button data-jump="${i}" ${i===S.step?'aria-current="step"':''}>${i+1}. ${label(x)}</button>`).join('');
@@ -334,37 +339,37 @@ function renderStage(){
   const st=steps();S.step=Math.min(S.step,st.length-1);const cur=st[S.step],body=$('stBody');
   // 画面が切り替わったときだけ効果音と紙吹雪を出す
   const key=S.step+':'+S.sub,changed=lastKey!==null&&key!==lastKey;lastKey=key;
-  if(changed)ding(cur.k==='award'&&S.sub===5?3:1);
+  if(changed)ding(cur.k==='award'&&S.sub===NT?3:1);
   if(cur.k==='title'){
     $('stTitle').textContent='';$('stLead').textContent='';
-    body.innerHTML=`<div class="title-scr"><div class="date" style="font-size:.9em">2026.12.23 忘年会</div><div class="big">ミニゲーム<br>対抗戦</div><div class="plates">${T.map(t=>`<span class="plate" style="--c:${COLORS[t]}">${esc(NM(t))}</span>`).join('')}</div><div class="games">${[0,1,2,3,4].map(i=>`<span><b>${'①②③④⑤'[i]}</b>${esc(GM(i))}</span>`).join('')}</div><div class="date" style="font-size:.75em">1〜4回戦で得点を稼ぎ、最終戦は得点を賭けて倍率勝負</div></div>`;return;
+    body.innerHTML=`<div class="title-scr"><div class="date" style="font-size:.9em">2026.12.23 忘年会</div><div class="big">ミニゲーム<br>対抗戦</div><div class="plates">${T.map(t=>`<span class="plate" style="--c:${COLORS[t]}">${esc(NM(t))}</span>`).join('')}</div><div class="games">${GI.map(i=>`<span><b>${'①②③④'[i]}</b>${esc(GM(i))}</span>`).join('')}</div><div class="date" style="font-size:.75em">1〜3回戦で得点を稼ぎ、最終戦は得点を賭けて倍率勝負</div></div>`;return;
   }
   if(cur.k==='award'){awardView(body,changed);return}
   if(!body.querySelector('.board'))body.innerHTML='<div class="board"></div>';
   // 行の高さは、見出しを書き換えた後の残りの高さから決める
-  const el=body.querySelector('.board'),rh=()=>{fitTitle();return Math.max(40,Math.min(150,(body.clientHeight-48)/5))};
+  const el=body.querySelector('.board'),rh=()=>{fitTitle();return Math.max(40,Math.min(150,(body.clientHeight-48)/NT))};
   if(cur.k==='round'){const r=cur.r,list=S.rounds[r];
-    $('stTitle').textContent=`第${r+1}回戦 ${GM(r)}`;$('stLead').textContent=`結果発表！　勝ったのは ${NM(list[0])}　（1位5点・2位4点・3位3点・4位2点・5位1点）`;
+    $('stTitle').textContent=`第${r+1}回戦 ${GM(r)}`;$('stLead').textContent=`結果発表！　勝ったのは ${NM(list[0])}　（${PTXT}）`;
     board(el,after(r+1),T.map(i=>'+'+PTS[list.indexOf(i)]),'s',rh());
   }else if(cur.k==='bet'){
-    $('stTitle').textContent='最終戦 賭けコイン発表';$('stLead').textContent=`最終戦「${GM(4)}」の順位に応じて ${MULTS[S.mult].join('・')} 倍で戻ってきます`;
+    $('stTitle').textContent='最終戦 賭けコイン発表';$('stLead').textContent=`最終戦「${GM(NR)}」の順位に応じて ${MULTS[S.mult].join('・')} 倍で戻ってきます`;
     board(el,P4(),T.map(i=>'BET '+betOf(i)),'s',rh());
   }else{
-    $('stTitle').textContent=`最終戦 ${GM(4)}`;$('stLead').textContent='結果発表！　持ち点 − 賭け ＋ 賭け × 倍率';
+    $('stTitle').textContent=`最終戦 ${GM(NR)}`;$('stLead').textContent='結果発表！　持ち点 − 賭け ＋ 賭け × 倍率';
     board(el,finals(),T.map(i=>'×'+multOf(i)),'s',rh(),S.final);
   }
 }
 function awardView(body,changed){
   const f=finals(),o=ranking(f,S.final),pl=places(f,o);
-  $('stTitle').textContent='表彰';$('stLead').textContent=S.sub>=5?'おめでとうございます！':'5位から順に発表します';
+  $('stTitle').textContent='表彰';$('stLead').textContent=S.sub>=NT?'おめでとうございます！':`${NT}位から順に発表します`;
   // 下位から1つずつ表示する（S.sub = 表示済みの数）
-  body.innerHTML=`<div class="podium">${o.map((t,k)=>`<div class="pl ${pl[t]===1?'p1':''} ${4-k<S.sub?'':'hide'}" style="--c:${COLORS[t]}"><span class="pos">${pl[t]}位</span><span class="nm" style="color:${COLORS[t]}">${esc(NM(t))}</span><span class="sc">${f[t]}点</span></div>`).join('')}</div>`;
+  body.innerHTML=`<div class="podium">${o.map((t,k)=>`<div class="pl ${pl[t]===1?'p1':''} ${NT-1-k<S.sub?'':'hide'}" style="--c:${COLORS[t]}"><span class="pos">${pl[t]}位</span><span class="nm" style="color:${COLORS[t]}">${esc(NM(t))}</span><span class="sc">${f[t]}点</span></div>`).join('')}</div>`;
   fitNames(body);
-  if(S.sub>=5&&changed)confetti();
+  if(S.sub>=NT&&changed)confetti();
 }
 function go(d){
   const st=steps(),cur=st[S.step];
-  if(cur?.k==='award'&&(d>0?S.sub<5:S.sub>0))S.sub+=d;
+  if(cur?.k==='award'&&(d>0?S.sub<NT:S.sub>0))S.sub+=d;
   else{const nx=Math.max(0,Math.min(st.length-1,S.step+d));if(nx===S.step)return;S.step=nx;S.sub=0}
   commit();
 }
