@@ -66,6 +66,14 @@ h1{font:400 clamp(30px,4.6vw,46px)/1.1 "Dela Gothic One",sans-serif;margin:0;let
 .names label{display:grid;grid-template-columns:18px minmax(0,1fr);align-items:center;gap:8px}
 .gno{font-family:"Dela Gothic One";color:var(--gold);text-align:center}
 .dot{width:18px;height:18px;border-radius:50%;background:var(--c)}
+/* ゲームごとのメモ欄とストップウォッチ */
+.memo{margin-top:14px;padding-top:12px;border-top:1px dashed var(--line);display:grid;gap:8px}
+.memo-h{display:flex;flex-wrap:wrap;align-items:center;gap:8px;justify-content:space-between}
+.memo-h b{color:var(--gold);font-size:14px}
+.sw{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.sw-t{font:400 22px/1 "Dela Gothic One",monospace;min-width:5.2em;text-align:right;font-variant-numeric:tabular-nums}
+.sw .btn{min-height:36px;padding:0 12px;font-size:14px}
+.memo textarea{width:100%;min-height:84px;font:16px/1.5 inherit;font-family:inherit;border-radius:10px;border:1px solid #9b4a5e;background:#1a0309;color:var(--ink);padding:8px 12px;resize:vertical}
 input[type=text],input[type=number]{width:100%;min-height:44px;font-size:16px;border-radius:10px;border:1px solid #9b4a5e;background:#1a0309;color:var(--ink);padding:0 12px}
 .bets{display:grid;gap:8px}
 .bets label{display:grid;grid-template-columns:18px minmax(0,1fr) 7em;align-items:center;gap:8px;font-weight:700}
@@ -160,13 +168,14 @@ const MULTS={b:[3,2,1,0],a:[4,3,2,1]};
 const KEY='bonenkai-score-v2';
 const GAMES=['紙飛行機大会','ピンポン球リレー','エンダーイヤーゲーム','マツケンサンバゲーム'];
 const PTXT=PTS.map((p,i)=>`${i+1}位${p}点`).join('・');
-const blank=()=>({names:['Aチーム','Bチーム','Cチーム','Dチーム'],games:[...GAMES],rounds:[[],[],[]],bets:['','','',''],final:[],mult:'b',sound:true,sample:false,step:0,sub:0});
+const blank=()=>({names:['Aチーム','Bチーム','Cチーム','Dチーム'],games:[...GAMES],rounds:[[],[],[]],bets:['','','',''],memos:['','','',''],final:[],mult:'b',sound:true,sample:false,step:0,sub:0});
 const sample=()=>({...blank(),rounds:[[1,0,3,2],[2,1,0,3],[]],sample:true});
 let S;
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S&&window.claude?.hot?.data?.names)S=window.claude.hot.data;
 // 以前の5チーム版のデータが残っていたら使わない
 if(!S||S.names?.length!==NT||S.rounds?.length!==NR)S=blank();
+if(!Array.isArray(S.memos))S.memos=['','','',''];
 if(!Array.isArray(S.games))S.games=[...GAMES];
 window.claude?.hot?.snapshot?.(()=>S);
 // 運営ウィンドウと投影ウィンドウの間で、同じデータを共有する
@@ -174,7 +183,7 @@ const IS_WIN=location.hash==='#stage';
 let bc=null;try{bc=new BroadcastChannel(KEY)}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}try{bc?.postMessage({type:'state',S})}catch(e){}};
 let winOpen=false,stageWin=null;
-function receive(next){S=next;if(!Array.isArray(S.games))S.games=[...GAMES];if(!$('stage').hidden)renderStage();if(!$('admin').hidden)renderAdmin()}
+function receive(next){S=next;if(!Array.isArray(S.games))S.games=[...GAMES];if(!Array.isArray(S.memos))S.memos=['','','',''];if(!$('stage').hidden)renderStage();if(!$('admin').hidden)renderAdmin()}
 if(bc)bc.onmessage=e=>{const m=e.data;
   if(m?.type==='state')receive(m.S);
   if(m?.type==='hello'){winOpen=true;if(!IS_WIN){try{bc.postMessage({type:'state',S})}catch(e){}renderCtl()}}
@@ -265,22 +274,34 @@ function picker(list,id,locked){
   return `<div class="tbtns">${T.map(t=>{const k=list.indexOf(t);return `<button class="tbtn" style="--c:${COLORS[t]}" data-pick="${id}" data-t="${t}" ${k>=0||locked?'disabled':''}>${esc(NM(t))}${k>=0?`<small>${k+1}位</small>`:''}</button>`}).join('')}</div>
   <div class="order">${list.map((t,k)=>`<span class="chip" style="--c:${COLORS[t]}"><b>${k+1}位</b>${esc(NM(t))}</span>`).join('')}</div>`;
 }
+// ---- ゲームごとのメモ欄とストップウォッチ（運営画面だけに表示） ----
+// ストップウォッチの状態：acc = 止めるまでに貯まった時間(ミリ秒)、t0 = 動き始めた時刻（止まっていれば null）
+const SW=GI.map(()=>({acc:0,t0:null}));
+const swMs=i=>SW[i].acc+(SW[i].t0!==null?performance.now()-SW[i].t0:0);
+const fmt=ms=>{const t=Math.floor(ms/10),cs=t%100,sec=Math.floor(t/100)%60,min=Math.floor(t/6000);return `${min}:${String(sec).padStart(2,'0')}.${String(cs).padStart(2,'0')}`};
+function memoBox(i){
+  const run=SW[i].t0!==null;
+  return `<div class="memo"><div class="memo-h"><b>メモ（タイム・記録など）</b><div class="sw"><span class="sw-t" data-sw="${i}">${fmt(swMs(i))}</span><button class="btn ${run?'':'main'}" data-sw-go="${i}">${run?'ストップ':'スタート'}</button><button class="btn" data-sw-lap="${i}">メモに書く</button><button class="btn" data-sw-reset="${i}">リセット</button></div></div>
+  <textarea id="memo${i}" placeholder="例）Aチーム 12.34秒　Bチーム 15.02秒（投影画面には出ません）">${esc(S.memos[i]??'')}</textarea></div>`;
+}
+setInterval(()=>{for(const el of document.querySelectorAll('[data-sw]')){const i=+el.dataset.sw;if(SW[i].t0!==null)el.textContent=fmt(swMs(i))}},50);
 function roundCard(r){
   const list=S.rounds[r],locked=r>doneRounds();
   return `<section class="card"><h2>第${r+1}回戦　${esc(GM(r))}</h2><p>${locked?'前の回戦を先に入力してください':'1位のチームから順番に押してください'}</p>
-  ${picker(list,r,locked)}<div class="rowline">${list.length===NT?'<span class="done">入力完了</span>':'<span></span>'}${list.length?`<button class="btn" data-undo="${r}">1つ戻す</button>`:''}</div></section>`;
+  ${picker(list,r,locked)}<div class="rowline">${list.length===NT?'<span class="done">入力完了</span>':'<span></span>'}${list.length?`<button class="btn" data-undo="${r}">1つ戻す</button>`:''}</div>${memoBox(r)}</section>`;
 }
 function finalCard(){
   const ready=doneRounds()===NR,p=P4(),errs=betErrors(),m=MULTS[S.mult];
   let h=`<section class="card"><h2>最終戦　${esc(GM(NR))}</h2><p>持ち点の中から賭けるコインを決め、順位に応じて${m.join('・')}倍で戻ります</p>`;
-  if(!ready)return h+`<p>第${NR}回戦までの入力が終わると入力できます。</p></section>`;
+  const end=memoBox(NR)+'</section>';
+  if(!ready)return h+`<p>第${NR}回戦までの入力が終わると入力できます。</p>`+end;
   h+=`<div class="bets">${T.map(i=>`<label><span class="dot" style="--c:${COLORS[i]}"></span><span>${esc(NM(i))} <small>持ち点 ${p[i]}</small>${errs[i]&&S.bets[i]!==''?`<br><span class="err">${errs[i]}</span>`:''}</span><input type="number" inputmode="numeric" min="0" max="${p[i]}" id="bet${i}" value="${esc(S.bets[i])}" placeholder="賭け"></label>`).join('')}</div>
   <div class="rowline"><button class="btn" data-allin>全チーム全額にする</button></div>`;
-  if(!betsOk())return h+`<p style="margin-top:10px">${NT}チームの賭けを入れると、順位を入力できます。</p></section>`;
+  if(!betsOk())return h+`<p style="margin-top:10px">${NT}チームの賭けを入れると、順位を入力できます。</p>`+end;
   h+=`<p style="margin-top:14px">最終戦の順位（1位から順に）</p>${picker(S.final,'f',false)}<div class="rowline">${S.final.length===NT?'<span class="done">入力完了</span>':'<span></span>'}${S.final.length?'<button class="btn" data-undo="f">1つ戻す</button>':''}</div>`;
   if(S.final.length===NT){const f=finals(),o=ranking(f,S.final),pl=places(f,o);
     h+=`<div class="scroll"><table><tr><th>チーム</th><th>持ち点</th><th>賭け</th><th>倍率</th><th>最終</th><th>順位</th></tr>${o.map(i=>`<tr><td>${esc(NM(i))}</td><td>${p[i]}</td><td>${betOf(i)}</td><td>×${multOf(i)}</td><td><b>${f[i]}</b></td><td>${pl[i]}位</td></tr>`).join('')}</table></div>`}
-  return h+'</section>';
+  return h+end;
 }
 function teamCard(){
   return `<section class="card"><h2>チーム名</h2><p>発表画面にもこの名前で出ます</p><div class="names">${T.map(i=>`<label><span class="dot" style="--c:${COLORS[i]}"></span><input type="text" id="name${i}" value="${esc(S.names[i])}" placeholder="空欄なら「${'ABCD'[i]}チーム」と表示" maxlength="14"></label>`).join('')}</div></section>`;
@@ -301,6 +322,9 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.pick!==undefined){const id=b.dataset.pick,list=id==='f'?S.final:S.rounds[id];if(list.length<NT){list.push(+b.dataset.t);ding(list.length===NT?2:1)}S.sample=false;commit();return}
   if(b.dataset.undo!==undefined){const id=b.dataset.undo;(id==='f'?S.final:S.rounds[id]).pop();if(id!=='f'){for(let r=+id+1;r<NR;r++)S.rounds[r]=[];S.final=[]}commit();return}
+  if(b.dataset.swGo!==undefined){const w=SW[+b.dataset.swGo];if(w.t0===null)w.t0=performance.now();else{w.acc+=performance.now()-w.t0;w.t0=null}renderAdmin();return}
+  if(b.dataset.swReset!==undefined){const w=SW[+b.dataset.swReset];w.acc=0;w.t0=w.t0!==null?performance.now():null;renderAdmin();return}
+  if(b.dataset.swLap!==undefined){const i=+b.dataset.swLap,m=String(S.memos[i]??'');S.memos[i]=m+(m&&!m.endsWith('\n')?'\n':'')+fmt(swMs(i))+' ';commit();const ta=$('memo'+i);if(ta){ta.focus();ta.setSelectionRange(ta.value.length,ta.value.length)}return}
   if(b.dataset.allin!==undefined){const p=P4();S.bets=T.map(i=>String(p[i]));commit();return}
   if(b.id==='resetBtn'){if(Date.now()-resetArm<4000){S={...blank(),names:S.names,games:S.games,mult:S.mult,sound:S.sound};commit()}else{resetArm=Date.now();b.textContent='もう一度押すと消えます';setTimeout(()=>{if(b.isConnected)b.textContent='すべて消して最初から'},4000)}return}
   if(b.id==='sampleBtn'){S=sample();commit();return}
@@ -309,6 +333,8 @@ document.addEventListener('input',e=>{
   const t=e.target;
   if(t.id?.startsWith('name')){S.names[+t.id.slice(4)]=t.value;commit();return}
   if(t.id?.startsWith('game')){S.games[+t.id.slice(4)]=t.value;commit();return}
+  // メモは打っている途中で画面を作り直すとカーソルが飛ぶので、保存だけする
+  if(t.id?.startsWith('memo')){S.memos[+t.id.slice(4)]=t.value;save();return}
   if(t.id?.startsWith('bet')){S.bets[+t.id.slice(3)]=t.value;if(!betsOk())S.final=[];commit();return}
   if(t.name==='mult'){S.mult=t.value;commit()}
 });
